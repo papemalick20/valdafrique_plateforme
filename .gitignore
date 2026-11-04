@@ -1,0 +1,23 @@
+# Environnement virtuel et secrets
+vdenv/
+venv/
+.env
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Django
+staticfiles/
+media/
+db.sqlite3
+
+# Éditeurs et système
+.vscode/
+.idea/
+.DS_Store
+
+# Tests et outils
+.pytest_cache/
+.ruff_cache/
