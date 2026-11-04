@@ -1,3 +1,10 @@
 from django.contrib import admin
 
-# Register your models here.
+from .models import Service
+
+
+@admin.register(Service)
+class ServiceAdmin(admin.ModelAdmin):
+    list_display = ("nom", "code", "parent", "responsable", "accepte_journaliers", "actif")
+    list_filter = ("accepte_journaliers", "actif", "parent")
+    search_fields = ("nom", "code", "responsable")

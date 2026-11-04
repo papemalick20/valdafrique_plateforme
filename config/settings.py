@@ -23,7 +23,8 @@ DEBUG = env.bool("DEBUG", default=False)
 
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=[])
 
-
+# Durée d'un contrat journalier, en jours (règle métier de Valdafrique)
+DUREE_CONTRAT_JOURNALIER = 4
 # Application definition
 
 INSTALLED_APPS = [
