@@ -1,8 +1,25 @@
+import calendar
+from datetime import date, timedelta
+
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.utils import timezone
 from simple_history.models import HistoricalRecords
 
+
+def ajouter_mois(jour, mois):
+    """Ajoute `mois` mois à une date (le jour est ramené à la fin du mois si besoin)."""
+    index = jour.month - 1 + mois
+    annee = jour.year + index // 12
+    numero_mois = index % 12 + 1
+    numero_jour = min(jour.day, calendar.monthrange(annee, numero_mois)[1])
+    return date(annee, numero_mois, numero_jour)
+
+
+def calculer_fin_stage(date_debut, duree_mois):
+    """Date de fin d'un stage : début + durée, jour de début inclus."""
+    return ajouter_mois(date_debut, duree_mois) - timedelta(days=1)
 
 class Statut(models.TextChoices):
     ACTIF = "ACTIF", "Actif"
@@ -98,10 +115,30 @@ class AgentExterne(Personne):
 
 
 class Stagiaire(Personne):
+    class Duree(models.IntegerChoices):
+        UN_MOIS = 1, "1 mois"
+        DEUX_MOIS = 2, "2 mois"
+        TROIS_MOIS = 3, "3 mois"
+        QUATRE_MOIS = 4, "4 mois"
+        CINQ_MOIS = 5, "5 mois"
+        SIX_MOIS = 6, "6 mois"
+
     email = models.EmailField("adresse e-mail", unique=True)
     etablissement = models.CharField("établissement", max_length=200)
-    date_debut = models.DateField("début du stage", null=True, blank=True)
-    date_fin = models.DateField("fin du stage", null=True, blank=True)
+    utilisateur = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        verbose_name="compte utilisateur",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="fiche_stagiaire",
+    )
+    duree_mois = models.PositiveSmallIntegerField("durée du stage", choices=Duree.choices)
+    date_debut = models.DateField("début du stage", default=timezone.localdate)
+    date_fin = models.DateField("fin du stage", null=True, blank=True, editable=False)
+    nb_renouvellements = models.PositiveSmallIntegerField(
+        "renouvellements", default=0, editable=False
+    )
     historique = HistoricalRecords()
 
     class Meta(Personne.Meta):
@@ -111,8 +148,45 @@ class Stagiaire(Personne):
     def __str__(self):
         return f"{self.nom_complet} ({self.etablissement})"
 
-    def clean(self):
-        if self.date_debut and self.date_fin and self.date_fin < self.date_debut:
-            raise ValidationError(
-                {"date_fin": "La date de fin ne peut pas précéder la date de début."}
-            )
+    def save(self, *args, **kwargs):
+        # La date de fin est calculée à la création du stage
+        if not self.date_fin and self.date_debut and self.duree_mois:
+            self.date_fin = calculer_fin_stage(self.date_debut, self.duree_mois)
+        super().save(*args, **kwargs)
+
+    @property
+    def situation(self):
+        jour = timezone.localdate()
+        if self.date_debut and jour < self.date_debut:
+            return "À venir"
+        if self.date_fin and jour > self.date_fin:
+            return "Terminé"
+        return "En cours"
+
+
+class RenouvellementStage(models.Model):
+    """Prolongation d'un stage : une ligne par renouvellement."""
+
+    stagiaire = models.ForeignKey(
+        Stagiaire, verbose_name="stagiaire", on_delete=models.PROTECT,
+        related_name="renouvellements",
+    )
+    duree_mois = models.PositiveSmallIntegerField(
+        "durée du renouvellement", choices=Stagiaire.Duree.choices
+    )
+    date_debut = models.DateField("début du renouvellement")
+    date_fin = models.DateField("fin du renouvellement")
+    motif = models.TextField("motif", blank=True)
+    valide_par = models.ForeignKey(
+        settings.AUTH_USER_MODEL, verbose_name="validé par",
+        on_delete=models.SET_NULL, null=True, blank=True,
+    )
+    date_creation = models.DateTimeField("date de création", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "renouvellement de stage"
+        verbose_name_plural = "renouvellements de stage"
+        ordering = ["date_debut"]
+
+    def __str__(self):
+        return f"{self.stagiaire.nom_complet} : {self.date_debut} → {self.date_fin}"

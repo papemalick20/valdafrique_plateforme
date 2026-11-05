@@ -6,7 +6,7 @@ from .models import Utilisateur
 class UtilisateurCreationForm(UserCreationForm):
     class Meta:
         model = Utilisateur
-        fields = ("email", "numero_piece", "nom", "prenom", "role")
+        fields = ("email", "numero_piece", "matricule", "nom", "prenom", "role")
 
 
 class UtilisateurChangeForm(UserChangeForm):

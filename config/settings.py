@@ -115,7 +115,7 @@ AUTH_USER_MODEL = "accounts.Utilisateur"
 
 AUTHENTICATION_BACKENDS = [
     "axes.backends.AxesStandaloneBackend",
-    "django.contrib.auth.backends.ModelBackend",
+    "apps.accounts.backends.IdentifiantBackend",
 ]
 
 AXES_FAILURE_LIMIT = 5   # tentatives échouées avant verrouillage

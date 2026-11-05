@@ -1,7 +1,7 @@
 from django.contrib import admin
 from simple_history.admin import SimpleHistoryAdmin
 
-from .models import AgentExterne, PersonnelPermanent, Stagiaire
+from .models import AgentExterne, PersonnelPermanent,RenouvellementStage, Stagiaire
 
 
 @admin.register(PersonnelPermanent)
@@ -17,9 +17,20 @@ class AgentExterneAdmin(SimpleHistoryAdmin):
     list_filter = ("type_agent", "service", "statut")
     search_fields = ("nom", "prenom", "numero_piece")
 
+class RenouvellementStageInline(admin.TabularInline):
+    model = RenouvellementStage
+    extra = 0
+    can_delete = False
+    readonly_fields = ("duree_mois", "date_debut", "date_fin", "motif", "valide_par")
+
+    def has_add_permission(self, request, obj=None):
+        return False
 
 @admin.register(Stagiaire)
 class StagiaireAdmin(SimpleHistoryAdmin):
-    list_display = ("nom", "prenom", "email", "etablissement", "service", "date_debut", "date_fin")
-    list_filter = ("service", "statut")
+    list_display = ("nom", "prenom", "email", "etablissement", "service",
+                    "duree_mois", "date_debut", "date_fin", "situation")
+    list_filter = ("service", "duree_mois", "statut")
     search_fields = ("nom", "prenom", "email", "etablissement")
+    readonly_fields = ("date_fin", "nb_renouvellements")
+    inlines = [RenouvellementStageInline]
