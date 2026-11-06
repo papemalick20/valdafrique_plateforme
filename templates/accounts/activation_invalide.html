@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block titre %}Lien invalide{% endblock %}
+{% block contenu %}
+<div class="alert alert-danger">Ce lien d'activation est invalide ou a expiré.</div>
+<a href="{% url 'inscription' %}" class="btn btn-primary">Recommencer la création du compte</a>
+{% endblock %}

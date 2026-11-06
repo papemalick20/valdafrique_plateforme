@@ -11,14 +11,14 @@ class UtilisateurAdmin(UserAdmin):
     add_form = UtilisateurCreationForm
     model = Utilisateur
 
-    list_display = ("email", "numero_piece", "matricule","nom", "prenom", "role", "is_active")
+    list_display = ("email","matricule","nom", "prenom", "role", "is_active")
     list_filter = ("role", "is_active")
-    search_fields = ("email", "numero_piece","matricule", "nom", "prenom")
+    search_fields = ("email","matricule", "nom", "prenom")
     ordering = ("nom", "prenom")
 
     fieldsets = (
         (None, {"fields": ("email", "password")}),
-        ("Identité", {"fields": ("numero_piece", "matricule", "nom", "prenom")}),
+        ("Identité", {"fields": ("matricule", "nom", "prenom")}),
         ("Rôle et accès", {"fields": (
             "role", "is_active", "is_staff", "is_superuser",
             "groups", "user_permissions",
@@ -28,7 +28,7 @@ class UtilisateurAdmin(UserAdmin):
     add_fieldsets = (
         (None, {
             "classes": ("wide",),
-            "fields": ("email", "numero_piece", "matricule", "nom", "prenom", "role",
+            "fields": ("email","matricule", "nom", "prenom", "role",
                        "password1", "password2"),
         }),
     )

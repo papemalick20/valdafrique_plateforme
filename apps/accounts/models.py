@@ -17,7 +17,7 @@ class Utilisateur(AbstractBaseUser, PermissionsMixin):
         STAGIAIRE = "STAGIAIRE", "Stagiaire"
 
     email = models.EmailField("adresse e-mail", unique=True)
-    numero_piece = models.CharField("numéro de pièce", max_length=30, unique=True)
+    #numero_piece = models.CharField("numéro de pièce", max_length=30, unique=True)
     matricule = models.CharField(
         "matricule", max_length=30, unique=True, null=True, blank=True,
         help_text="Réservé au personnel permanent. Un stagiaire n'a pas de matricule.",

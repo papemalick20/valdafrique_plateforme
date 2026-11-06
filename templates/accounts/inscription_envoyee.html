@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block titre %}Vérifiez votre e-mail{% endblock %}
+{% block contenu %}
+<div class="row justify-content-center"><div class="col-md-6">
+  <div class="card shadow-sm"><div class="card-body p-4">
+    <h1 class="h4">Vérifiez votre boîte e-mail</h1>
+    <p>Si cette adresse correspond à un stage enregistré, un message contenant un lien d'activation vient de vous être envoyé.</p>
+    <p class="small text-muted">Sans message de notre part, contactez le service RH.</p>
+    <a href="{% url 'connexion' %}" class="btn btn-outline-secondary">Retour à la connexion</a>
+  </div></div>
+</div></div>
+{% endblock %}

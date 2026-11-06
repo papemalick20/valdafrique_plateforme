@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block titre %}Ma fiche{% endblock %}
+{% block contenu %}
+<h1 class="h3 mb-3">Ma fiche de stage</h1>
+{% if fiche %}
+<div class="card shadow-sm"><div class="card-body">
+  <dl class="row mb-0">
+    <dt class="col-sm-4">Nom et prénom</dt><dd class="col-sm-8">{{ fiche.nom_complet }}</dd>
+    <dt class="col-sm-4">E-mail</dt><dd class="col-sm-8">{{ fiche.email }}</dd>
+    <dt class="col-sm-4">Établissement</dt><dd class="col-sm-8">{{ fiche.etablissement }}</dd>
+    <dt class="col-sm-4">Service d'affectation</dt><dd class="col-sm-8">{{ fiche.service }}</dd>
+    <dt class="col-sm-4">Durée</dt><dd class="col-sm-8">{{ fiche.get_duree_mois_display }}</dd>
+    <dt class="col-sm-4">Début du stage</dt><dd class="col-sm-8">{{ fiche.date_debut|date:"d/m/Y" }}</dd>
+    <dt class="col-sm-4">Fin du stage</dt><dd class="col-sm-8">{{ fiche.date_fin|date:"d/m/Y" }}</dd>
+    <dt class="col-sm-4">Situation</dt><dd class="col-sm-8">{{ fiche.situation }}</dd>
+    <dt class="col-sm-4">Renouvellements</dt><dd class="col-sm-8">{{ fiche.nb_renouvellements }}</dd>
+  </dl>
+</div></div>
+{% else %}
+<div class="alert alert-warning">Aucune fiche n'est rattachée à votre compte. Contactez le service RH.</div>
+{% endif %}
+{% endblock %}
