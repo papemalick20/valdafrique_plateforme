@@ -1,16 +1,12 @@
-{% extends "base.html" %}{% load crispy_forms_tags %}
+{% extends "base_auth.html" %}{% load crispy_forms_tags %}
 {% block titre %}Créer mon compte{% endblock %}
 {% block contenu %}
-<div class="row justify-content-center"><div class="col-md-5">
-  <div class="card shadow-sm"><div class="card-body p-4">
-    <h1 class="h4 mb-1">Créer mon compte stagiaire</h1>
-    <p class="text-muted small">Renseignez les informations de votre stage : votre fiche est créée en même temps que votre compte. Un lien d'activation sera envoyé à votre adresse e-mail.</p>
-    <form method="post" novalidate>{% csrf_token %}
-      {{ form|crispy }}
-      <button class="btn btn-primary w-100">Créer mon compte</button>
-    </form>
-    <hr>
-    <p class="small mb-0"><a href="{% url 'connexion' %}">Retour à la connexion</a></p>
-  </div></div>
-</div></div>
+<h1 class="h3 fw-bold mb-1">Créer mon compte stagiaire</h1>
+<p class="text-muted small mb-4">Renseignez les informations de votre stage : votre fiche est créée en même temps que votre compte. Un lien d'activation sera envoyé à votre adresse e-mail.</p>
+<form method="post" novalidate>{% csrf_token %}
+  {{ form|crispy }}
+  <button class="btn btn-primary w-100 py-2" type="submit">Créer mon compte</button>
+</form>
+<hr class="my-4">
+<p class="small mb-0"><a href="{% url 'connexion' %}"><i class="bi bi-arrow-left"></i> Retour à la connexion</a></p>
 {% endblock %}

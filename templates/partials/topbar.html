@@ -1,0 +1,32 @@
+<header class="topbar">
+  <button class="btn btn-light d-lg-none" type="button" data-sidebar-toggle aria-label="Ouvrir le menu">
+    <i class="bi bi-list fs-4"></i>
+  </button>
+  <div class="topbar-title d-none d-md-block">Plateforme de gestion des personnels</div>
+
+  <div class="ms-auto dropdown">
+    <button class="user-chip" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+      <span class="avatar">{{ user.prenom|slice:":1"|upper }}{{ user.nom|slice:":1"|upper }}</span>
+      <span class="d-none d-sm-block text-start">
+        <strong>{{ user.prenom }} {{ user.nom }}</strong>
+        <small>{{ user.get_role_display }}</small>
+      </span>
+      <i class="bi bi-chevron-down small text-muted"></i>
+    </button>
+    <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+      <li><h6 class="dropdown-header">{{ user.email }}</h6></li>
+      {% if user.est_stagiaire %}
+        <li><a class="dropdown-item" href="{% url 'ma_fiche' %}"><i class="bi bi-person-badge me-2"></i>Ma fiche</a></li>
+      {% endif %}
+      {% if user.est_administrateur %}
+        <li><a class="dropdown-item" href="{% url 'admin:index' %}"><i class="bi bi-gear me-2"></i>Administration</a></li>
+      {% endif %}
+      <li><hr class="dropdown-divider"></li>
+      <li>
+        <form method="post" action="{% url 'deconnexion' %}">{% csrf_token %}
+          <button class="dropdown-item text-danger" type="submit"><i class="bi bi-box-arrow-right me-2"></i>Se déconnecter</button>
+        </form>
+      </li>
+    </ul>
+  </div>
+</header>

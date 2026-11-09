@@ -1,0 +1,41 @@
+{% with vue=request.resolver_match.url_name %}
+<aside class="sidebar" id="sidebar">
+  <a class="sidebar-brand" href="{% url 'accueil' %}">
+    <span class="brand-mark">V</span>
+    <span class="brand-text">Valdafrique<small>Gestion des personnels</small></span>
+  </a>
+
+  <nav class="sidebar-nav">
+    {% if user.est_stagiaire %}
+      <p class="nav-section">Mon espace</p>
+      <a class="nav-link {% if vue == 'ma_fiche' %}active{% endif %}" href="{% url 'ma_fiche' %}">
+        <i class="bi bi-person-badge"></i> Ma fiche de stage
+      </a>
+    {% else %}
+      <p class="nav-section">Général</p>
+      <a class="nav-link {% if vue == 'accueil' %}active{% endif %}" href="{% url 'accueil' %}">
+        <i class="bi bi-house-door"></i> Accueil
+      </a>
+      <span class="nav-link disabled" title="Bientôt disponible"><i class="bi bi-speedometer2"></i> Tableau de bord <span class="badge-soon">Bientôt</span></span>
+
+      <p class="nav-section">Personnel</p>
+      <span class="nav-link disabled" title="Bientôt disponible"><i class="bi bi-person-vcard"></i> Personnel permanent <span class="badge-soon">Bientôt</span></span>
+      <span class="nav-link disabled" title="Bientôt disponible"><i class="bi bi-people"></i> Journaliers et prestataires <span class="badge-soon">Bientôt</span></span>
+      <span class="nav-link disabled" title="Bientôt disponible"><i class="bi bi-mortarboard"></i> Stagiaires <span class="badge-soon">Bientôt</span></span>
+      <span class="nav-link disabled" title="Bientôt disponible"><i class="bi bi-file-earmark-text"></i> Contrats journaliers <span class="badge-soon">Bientôt</span></span>
+
+      <p class="nav-section">Rapports</p>
+      <span class="nav-link disabled" title="Bientôt disponible"><i class="bi bi-download"></i> Exports Excel / PDF <span class="badge-soon">Bientôt</span></span>
+
+      {% if user.est_administrateur %}
+        <p class="nav-section">Administration</p>
+        <span class="nav-link disabled" title="Bientôt disponible"><i class="bi bi-shield-check"></i> Journal d'audit <span class="badge-soon">Bientôt</span></span>
+        <span class="nav-link disabled" title="Bientôt disponible"><i class="bi bi-arrow-repeat"></i> Synchronisation <span class="badge-soon">Bientôt</span></span>
+        <a class="nav-link" href="{% url 'admin:index' %}"><i class="bi bi-gear"></i> Administration Django</a>
+      {% endif %}
+    {% endif %}
+  </nav>
+
+  <div class="sidebar-footer">Version de développement</div>
+</aside>
+{% endwith %}

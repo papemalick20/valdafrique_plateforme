@@ -1,0 +1,82 @@
+(function () {
+  "use strict";
+  const body = document.body;
+
+  // --- Menu latéral (mobile) ---
+  document.querySelectorAll("[data-sidebar-toggle]").forEach((bouton) =>
+    bouton.addEventListener("click", () => body.classList.toggle("sidebar-open"))
+  );
+  document.querySelectorAll("[data-sidebar-close]").forEach((zone) =>
+    zone.addEventListener("click", () => body.classList.remove("sidebar-open"))
+  );
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") body.classList.remove("sidebar-open");
+  });
+
+  // --- Messages : les succès et infos disparaissent seuls après 6 secondes ---
+  document.querySelectorAll(".alert[data-autohide]").forEach((alerte) => {
+    setTimeout(() => bootstrap.Alert.getOrCreateInstance(alerte).close(), 6000);
+  });
+
+  // --- Confirmation avant une action sensible : <button data-confirm="Êtes-vous sûr ?"> ---
+  document.addEventListener("click", (e) => {
+    const cible = e.target.closest("[data-confirm]");
+    if (cible && !window.confirm(cible.dataset.confirm)) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  });
+
+  // --- Case « Afficher les mots de passe » sous les formulaires qui en contiennent ---
+  document.querySelectorAll("form").forEach((form, index) => {
+    const champs = form.querySelectorAll('input[type="password"]');
+    if (!champs.length) return;
+    const bloc = document.createElement("div");
+    bloc.className = "form-check mb-3";
+    bloc.innerHTML =
+      '<input class="form-check-input" type="checkbox" id="voir-mdp-' + index + '">' +
+      '<label class="form-check-label small" for="voir-mdp-' + index + '">Afficher les mots de passe</label>';
+    bloc.querySelector("input").addEventListener("change", (e) => {
+      champs.forEach((champ) => { champ.type = e.target.checked ? "text" : "password"; });
+    });
+    const envoi = form.querySelector('button[type="submit"], input[type="submit"]');
+    if (envoi) envoi.parentNode.insertBefore(bloc, envoi); else form.appendChild(bloc);
+  });
+
+  // --- Anti double clic : le bouton d'envoi est bloqué après la soumission ---
+  // Ajoutez data-no-lock au <form> pour désactiver (exports de fichiers, par exemple).
+  document.querySelectorAll("form:not([data-no-lock])").forEach((form) => {
+    if ((form.method || "get").toLowerCase() === "get") return;
+    form.addEventListener("submit", () => {
+      const bouton = form.querySelector('button[type="submit"]');
+      if (!bouton) return;
+      setTimeout(() => {
+        bouton.dataset.texte = bouton.innerHTML;
+        bouton.disabled = true;
+        bouton.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Patientez…';
+      }, 0);
+    });
+  });
+  window.addEventListener("pageshow", (e) => {
+    if (!e.persisted) return;
+    document.querySelectorAll("button[data-texte]").forEach((b) => {
+      b.disabled = false;
+      b.innerHTML = b.dataset.texte;
+    });
+  });
+
+  // --- Recherche instantanée dans un tableau : <input data-table-filter="#mon-tableau"> ---
+  document.querySelectorAll("[data-table-filter]").forEach((champ) => {
+    const tableau = document.querySelector(champ.dataset.tableFilter);
+    if (!tableau) return;
+    champ.addEventListener("input", () => {
+      const q = champ.value.trim().toLowerCase();
+      tableau.querySelectorAll("tbody tr").forEach((ligne) => {
+        ligne.hidden = q !== "" && !ligne.textContent.toLowerCase().includes(q);
+      });
+    });
+  });
+
+  // --- Info-bulles Bootstrap ---
+  document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach((el) => new bootstrap.Tooltip(el));
+})();
