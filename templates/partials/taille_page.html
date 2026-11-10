@@ -1,0 +1,11 @@
+{% load grille %}
+<div class="d-flex flex-wrap align-items-center gap-2 small text-muted mb-3">
+  <span>Afficher</span>
+  <select class="form-select form-select-sm w-auto" data-taille aria-label="Lignes par page">
+    {% for t in tailles %}<option value="{% url_page taille=t page=None %}" {% if t == taille %}selected{% endif %}>{{ t }}</option>{% endfor %}
+  </select>
+  <span>lignes par page</span>
+  <span class="ms-2">·
+    {% if page_obj.paginator.count %}Affichage de {{ page_obj.start_index }} à {{ page_obj.end_index }} sur {{ page_obj.paginator.count }}{% else %}Aucun résultat{% endif %}
+  </span>
+</div>

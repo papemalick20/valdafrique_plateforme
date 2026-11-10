@@ -1,0 +1,22 @@
+{% extends "base.html" %}{% load crispy_forms_filters %}
+{% block titre %}{% if object %}Modifier{% else %}Nouvel agent{% endif %}{% endblock %}
+{% block titre_page %}{% if object %}Modifier {{ object.nom_complet }}{% else %}Nouvel agent{% endif %}{% endblock %}
+{% block contenu %}
+<div class="card"><div class="card-body p-4">
+  {% if not object %}
+  <div class="alert alert-info"><i class="bi bi-info-circle me-2"></i>Un <strong>journalier</strong> reçoit automatiquement un premier contrat de 4 jours à partir de la date de début. Seuls la Production, le Magasin et le Laboratoire peuvent accueillir des journaliers.</div>
+  {% endif %}
+  <form method="post" novalidate>{% csrf_token %}
+    {% if form.non_field_errors %}
+      <div class="alert alert-danger">{% for erreur in form.non_field_errors %}{{ erreur }}<br>{% endfor %}</div>
+    {% endif %}
+    <div class="form-2col" style="--lignes: 4">
+      {% for champ in form %}{{ champ|as_crispy_field }}{% endfor %}
+    </div>
+    <div class="d-flex gap-2 mt-2">
+      <button class="btn btn-primary" type="submit">Enregistrer</button>
+      <a class="btn btn-outline-secondary" href="{% if object %}{% url 'personnel:agent_detail' object.pk %}{% else %}{% url 'personnel:agent_liste' %}{% endif %}">Annuler</a>
+    </div>
+  </form>
+</div></div>
+{% endblock %}

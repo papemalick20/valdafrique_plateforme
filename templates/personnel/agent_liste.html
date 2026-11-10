@@ -1,0 +1,53 @@
+{% extends "base.html" %}{% load crispy_forms_filters grille %}
+{% block titre %}Journaliers et prestataires{% endblock %}
+{% block titre_page %}Journaliers et prestataires{% endblock %}
+{% block sous_titre %}<p class="sous-titre">{{ page_obj.paginator.count }} agent{{ page_obj.paginator.count|pluralize }} trouvé{{ page_obj.paginator.count|pluralize }}</p>{% endblock %}
+{% block actions %}
+  {% if user.peut_modifier %}<a class="btn btn-primary" href="{% url 'personnel:agent_creation' %}"><i class="bi bi-plus-lg"></i> Nouvel agent</a>{% endif %}
+{% endblock %}
+
+{% block contenu %}
+<div class="card mb-3"><div class="card-body pb-1">
+  <form method="get" class="row g-3 align-items-end" data-no-lock>
+        {% include "partials/filtre_caches.html" %}
+    <div class="col-md-4">{{ filter.form.q|as_crispy_field }}</div>
+    <div class="col-md-2">{{ filter.form.type_agent|as_crispy_field }}</div>
+    <div class="col-md-3">{{ filter.form.service|as_crispy_field }}</div>
+    <div class="col-md-1">{{ filter.form.statut|as_crispy_field }}</div>
+    <div class="col-md-2 mb-3 d-flex gap-2">
+      <button class="btn btn-primary flex-fill" type="submit"><i class="bi bi-search"></i></button>
+      <a class="btn btn-outline-secondary flex-fill" href="{% url 'personnel:agent_liste' %}" title="Réinitialiser"><i class="bi bi-x-lg"></i></a>
+    </div>
+  </form>
+</div></div>
+{% include "partials/taille_page.html" %}
+<div class="card"><div class="table-responsive">
+  <table class="table table-modern">
+     <thead><tr>{% en_tete_tri "Agent" "nom" %}{% en_tete_tri "N° pièce" "piece" %}{% en_tete_tri "Type" "type" %}{% en_tete_tri "Service" "service" %}<th>Contrat</th>{% en_tete_tri "Statut" "statut" %}</tr></thead>
+    <tbody>
+    {% for agent in object_list %}
+      <tr>
+        <td><a class="fw-semibold text-decoration-none" href="{% url 'personnel:agent_detail' agent.pk %}">{{ agent.nom|upper }} {{ agent.prenom }}</a></td>
+        <td>{{ agent.numero_piece }}</td>
+        <td>{% if agent.est_prestataire %}<span class="badge-statut badge-avenir">Prestataire</span>{% else %}<span class="badge-statut badge-encours">Journalier</span>{% endif %}</td>
+        <td>{{ agent.service }}</td>
+        <td>
+          {% with c=agent.dernier_contrat %}
+            {% if c %}
+              {{ c.date_debut|date:"d/m" }} → {{ c.date_fin|date:"d/m/Y" }}
+              <span class="badge-statut {% if c.statut == 'En cours' %}badge-encours{% elif c.statut == 'Expiré' %}badge-expire{% else %}badge-avenir{% endif %}">{{ c.statut }}</span>
+            {% elif agent.est_prestataire %}<span class="text-muted">Sans limite</span>
+            {% else %}<span class="text-muted">—</span>{% endif %}
+          {% endwith %}
+        </td>
+        <td><span class="badge-statut {% if agent.statut == 'ACTIF' %}badge-actif{% else %}badge-inactif{% endif %}">{{ agent.get_statut_display }}</span></td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="6" class="text-center text-muted py-5">Aucun agent ne correspond à votre recherche.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div></div>
+
+{% include "partials/pagination.html" %}
+{% endblock %}

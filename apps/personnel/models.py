@@ -112,6 +112,12 @@ class AgentExterne(Personne):
         """Passe un journalier en journalier permanent (prestataire)."""
         self.type_agent = self.TypeAgent.PERMANENT
         self.save()
+        
+    @property
+    def dernier_contrat(self):
+        """Contrat le plus récent (fonctionne aussi avec prefetch_related)."""
+        contrats = list(self.contrats.all())
+        return max(contrats, key=lambda c: c.date_debut) if contrats else None
 
 
 class Stagiaire(Personne):

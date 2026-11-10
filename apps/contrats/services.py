@@ -22,3 +22,10 @@ def renouveler(contrat, motif, utilisateur):
     nouveau.full_clean()
     nouveau.save()
     return nouveau
+
+def creer_contrat(agent, date_debut, utilisateur):
+    """Crée un contrat de 4 jours ; la date de fin est calculée automatiquement."""
+    contrat = ContratJournalier(agent=agent, date_debut=date_debut, cree_par=utilisateur)
+    contrat.full_clean()
+    contrat.save()
+    return contrat

@@ -1,0 +1,45 @@
+{% extends "base.html" %}{% load crispy_forms_filters grille %}
+{% block titre %}Stagiaires{% endblock %}
+{% block titre_page %}Stagiaires{% endblock %}
+{% block sous_titre %}<p class="sous-titre">{{ page_obj.paginator.count }} stagiaire{{ page_obj.paginator.count|pluralize }}</p>{% endblock %}
+{% block actions %}
+  {% if user.peut_modifier %}<a class="btn btn-primary" href="{% url 'personnel:stagiaire_creation' %}"><i class="bi bi-plus-lg"></i> Nouveau</a>{% endif %}
+{% endblock %}
+{% block contenu %}
+<div class="card mb-3"><div class="card-body pb-1">
+  <form method="get" class="row g-3 align-items-end" data-no-lock>
+        {% include "partials/filtre_caches.html" %}
+    <div class="col-md-4">{{ filter.form.q|as_crispy_field }}</div>
+    <div class="col-md-3">{{ filter.form.service|as_crispy_field }}</div>
+    <div class="col-md-2">{{ filter.form.duree_mois|as_crispy_field }}</div>
+    <div class="col-md-1">{{ filter.form.statut|as_crispy_field }}</div>
+    <div class="col-md-2 mb-3 d-flex gap-2">
+      <button class="btn btn-primary flex-fill" type="submit"><i class="bi bi-search"></i></button>
+      <a class="btn btn-outline-secondary flex-fill" href="{% url 'personnel:stagiaire_liste' %}" title="Réinitialiser"><i class="bi bi-x-lg"></i></a>
+    </div>
+  </form>
+</div></div>
+{% include "partials/taille_page.html" %}
+<div class="card"><div class="table-responsive">
+  <table class="table table-modern">
+        <thead><tr>{% en_tete_tri "Stagiaire" "nom" %}{% en_tete_tri "Établissement" "etablissement" %}{% en_tete_tri "Service" "service" %}{% en_tete_tri "Durée" "duree" %}{% en_tete_tri "Période" "debut" %}<th>Situation</th>{% en_tete_tri "Statut" "statut" %}</tr></thead>
+    <tbody>
+    {% for s in object_list %}
+      <tr>
+        <td><a class="fw-semibold text-decoration-none" href="{% url 'personnel:stagiaire_detail' s.pk %}">{{ s.nom|upper }} {{ s.prenom }}</a><div class="small text-muted">{{ s.email }}</div></td>
+        <td>{{ s.etablissement }}</td>
+        <td>{{ s.service }}</td>
+        <td>{{ s.get_duree_mois_display }}</td>
+        <td>{{ s.date_debut|date:"d/m/Y" }} → {{ s.date_fin|date:"d/m/Y" }}</td>
+        <td><span class="badge-statut {% if s.situation == 'En cours' %}badge-encours{% elif s.situation == 'Terminé' %}badge-termine{% else %}badge-avenir{% endif %}">{{ s.situation }}</span></td>
+        <td><span class="badge-statut {% if s.statut == 'ACTIF' %}badge-actif{% else %}badge-inactif{% endif %}">{{ s.get_statut_display }}</span></td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="7" class="text-center text-muted py-5">Aucun stagiaire ne correspond à votre recherche.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div></div>
+
+{% include "partials/pagination.html" %}
+{% endblock %}

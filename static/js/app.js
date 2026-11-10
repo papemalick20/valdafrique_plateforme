@@ -77,6 +77,10 @@
     });
   });
 
+    // --- Choix du nombre de lignes par page : <select data-taille> dont les valeurs sont des adresses ---
+  document.querySelectorAll("select[data-taille]").forEach((liste) =>
+    liste.addEventListener("change", () => { window.location.href = liste.value; })
+  );
   // --- Info-bulles Bootstrap ---
   document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach((el) => new bootstrap.Tooltip(el));
 })();

@@ -13,12 +13,9 @@
 </head>
 <body>
 <div class="auth-wrapper">
-  <aside class="auth-side d-none d-lg-flex">
-    <div class="d-flex align-items-center gap-3">
-      <span class="brand-mark">V</span>
-      <strong class="fs-5">Valdafrique</strong>
-    </div>
-    <div>
+    <aside class="auth-side d-none d-lg-flex">
+    <div class="auth-side-inner">
+      <img src="{% static 'img/logo.jpeg' %}" alt="Valdafrique" class="brand-logo" height="36" style="height:36px;width:auto;max-width:100%;">
       <h2>Plateforme de gestion<br>des personnels</h2>
       <ul>
         <li><i class="bi bi-check-circle-fill"></i> Enregistrement des permanents, journaliers, prestataires et stagiaires</li>
@@ -27,7 +24,6 @@
         <li><i class="bi bi-check-circle-fill"></i> Traçabilité de toutes les actions</li>
       </ul>
     </div>
-    {% comment %} <small class="opacity-75">© {% now "Y" %} Valdafrique</small> {% endcomment %}
   </aside>
 
   <section class="auth-main">

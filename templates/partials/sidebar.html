@@ -1,7 +1,8 @@
+{% load static %}
 {% with vue=request.resolver_match.url_name %}
 <aside class="sidebar" id="sidebar">
   <a class="sidebar-brand" href="{% url 'accueil' %}">
-    <span class="brand-mark">V</span>
+    <img src="{% static 'img/logo.jpeg' %}" alt="Valdafrique" class="brand-logo" height="36" style="height:36px;width:auto;max-width:100%;">
     <span class="brand-text">Valdafrique<small>Gestion des personnels</small></span>
   </a>
 
@@ -19,9 +20,15 @@
       <span class="nav-link disabled" title="Bientôt disponible"><i class="bi bi-speedometer2"></i> Tableau de bord <span class="badge-soon">Bientôt</span></span>
 
       <p class="nav-section">Personnel</p>
-      <span class="nav-link disabled" title="Bientôt disponible"><i class="bi bi-person-vcard"></i> Personnel permanent <span class="badge-soon">Bientôt</span></span>
-      <span class="nav-link disabled" title="Bientôt disponible"><i class="bi bi-people"></i> Journaliers et prestataires <span class="badge-soon">Bientôt</span></span>
-      <span class="nav-link disabled" title="Bientôt disponible"><i class="bi bi-mortarboard"></i> Stagiaires <span class="badge-soon">Bientôt</span></span>
+      <a class="nav-link {% if 'permanent' in vue %}active{% endif %}" href="{% url 'personnel:permanent_liste' %}">
+        <i class="bi bi-person-vcard"></i> Personnel permanent
+      </a>
+      <a class="nav-link {% if request.resolver_match.namespace == 'personnel' and 'agent' in vue %}active{% endif %}" href="{% url 'personnel:agent_liste' %}">
+        <i class="bi bi-people"></i> Journaliers et prestataires
+      </a>
+            <a class="nav-link {% if 'stagiaire' in vue %}active{% endif %}" href="{% url 'personnel:stagiaire_liste' %}">
+        <i class="bi bi-mortarboard"></i> Stagiaires
+      </a>
       <span class="nav-link disabled" title="Bientôt disponible"><i class="bi bi-file-earmark-text"></i> Contrats journaliers <span class="badge-soon">Bientôt</span></span>
 
       <p class="nav-section">Rapports</p>

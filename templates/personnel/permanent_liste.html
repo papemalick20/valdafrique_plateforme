@@ -1,0 +1,43 @@
+{% extends "base.html" %}{% load crispy_forms_filters grille %}
+{% block titre %}Personnel permanent{% endblock %}
+{% block titre_page %}Personnel permanent{% endblock %}
+{% block sous_titre %}<p class="sous-titre">{{ page_obj.paginator.count }} fiche{{ page_obj.paginator.count|pluralize }}</p>{% endblock %}
+{% block actions %}
+  {% if user.peut_modifier %}<a class="btn btn-primary" href="{% url 'personnel:permanent_creation' %}"><i class="bi bi-plus-lg"></i> Nouveau</a>{% endif %}
+{% endblock %}
+{% block contenu %}
+<div class="card mb-3"><div class="card-body pb-1">
+  <form method="get" class="row g-3 align-items-end" data-no-lock>
+        {% include "partials/filtre_caches.html" %}
+    <div class="col-md-5">{{ filter.form.q|as_crispy_field }}</div>
+    <div class="col-md-3">{{ filter.form.service|as_crispy_field }}</div>
+    <div class="col-md-2">{{ filter.form.statut|as_crispy_field }}</div>
+    <div class="col-md-2 mb-3 d-flex gap-2">
+      <button class="btn btn-primary flex-fill" type="submit"><i class="bi bi-search"></i></button>
+      <a class="btn btn-outline-secondary flex-fill" href="{% url 'personnel:permanent_liste' %}" title="Réinitialiser"><i class="bi bi-x-lg"></i></a>
+    </div>
+  </form>
+</div></div>
+{% include "partials/taille_page.html" %}
+<div class="card"><div class="table-responsive">
+  <table class="table table-modern">
+    <thead><tr>{% en_tete_tri "Nom" "nom" %}{% en_tete_tri "Matricule" "matricule" %}{% en_tete_tri "Fonction" "fonction" %}{% en_tete_tri "Service" "service" %}<th>Compte</th>{% en_tete_tri "Statut" "statut" %}</tr></thead>
+    <tbody>
+    {% for p in object_list %}
+      <tr>
+        <td><a class="fw-semibold text-decoration-none" href="{% url 'personnel:permanent_detail' p.pk %}">{{ p.nom|upper }} {{ p.prenom }}</a></td>
+        <td>{{ p.matricule }}</td>
+        <td>{{ p.fonction|default:"—" }}</td>
+        <td>{{ p.service }}</td>
+        <td>{% if p.utilisateur_id %}<span class="badge-statut badge-actif">{{ p.utilisateur.get_role_display }}</span>{% else %}<span class="text-muted">—</span>{% endif %}</td>
+        <td><span class="badge-statut {% if p.statut == 'ACTIF' %}badge-actif{% else %}badge-inactif{% endif %}">{{ p.get_statut_display }}</span></td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="6" class="text-center text-muted py-5">Aucune fiche ne correspond à votre recherche.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div></div>
+
+{% include "partials/pagination.html" %}
+{% endblock %}
