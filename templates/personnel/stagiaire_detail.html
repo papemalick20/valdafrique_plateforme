@@ -25,6 +25,7 @@
         <dt class="col-5">Durée initiale</dt><dd class="col-7">{{ stagiaire.get_duree_mois_display }}</dd>
         <dt class="col-5">Début</dt><dd class="col-7">{{ stagiaire.date_debut|date:"d/m/Y" }}</dd>
         <dt class="col-5">Fin actuelle</dt><dd class="col-7">{{ stagiaire.date_fin|date:"d/m/Y" }}</dd>
+        <dt class="col-5">Ajouté par</dt><dd class="col-7">{% if stagiaire.cree_par %}{{ stagiaire.cree_par.prenom }} {{ stagiaire.cree_par.nom }}{% else %}—{% endif %}</dd>
         <dt class="col-5">Compte</dt>
         <dd class="col-7">{% if stagiaire.utilisateur %}{% if stagiaire.utilisateur.is_active %}Activé{% else %}En attente d'activation{% endif %}{% else %}<span class="text-muted">Aucun compte</span>{% endif %}</dd>
       </dl>

@@ -25,4 +25,5 @@ urlpatterns = [
     path("stagiaires/<int:pk>/modifier/", views.StagiaireModificationView.as_view(), name="stagiaire_modification"),
     path("stagiaires/<int:pk>/statut/", views.stagiaire_changer_statut, name="stagiaire_statut"),
     path("stagiaires/<int:pk>/renouveler/", views.stagiaire_renouveler, name="stagiaire_renouveler"),
+    path("mon-espace/", views.MonEspaceView.as_view(), name="mon_espace"),
 ]

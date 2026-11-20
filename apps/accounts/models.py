@@ -13,22 +13,29 @@ class Utilisateur(AbstractBaseUser, PermissionsMixin):
     class Role(models.TextChoices):
         ADMINISTRATEUR = "ADMIN", "Administrateur"
         AGENT_RH = "RH", "Agent RH"
+        RESPONSABLE = "RESP", "Responsable de service"
         CONSULTATION = "CONSULT", "Consultation"
-        STAGIAIRE = "STAGIAIRE", "Stagiaire"
+        
 
     email = models.EmailField("adresse e-mail", unique=True)
     #numero_piece = models.CharField("numéro de pièce", max_length=30, unique=True)
     matricule = models.CharField(
         "matricule", max_length=30, unique=True, null=True, blank=True,
-        help_text="Réservé au personnel permanent. Un stagiaire n'a pas de matricule.",
+        help_text = "Identifiant de connexion du personnel permanent.",
     )
     nom = models.CharField("nom", max_length=100)
     prenom = models.CharField("prénom", max_length=100)
     role = models.CharField(
-        "rôle", max_length=10, choices=Role.choices, default=Role.CONSULTATION
+        "rôle", max_length=10, choices=Role.choices, default=Role.CONSULTATION,
+        help_text="« Responsable de service » est attribué automatiquement lorsque la personne "
+                  "est désignée responsable d'un service (Administration, Services).",
     )
     is_active = models.BooleanField("actif", default=True)
     is_staff = models.BooleanField("accès à l'administration Django", default=False)
+    en_attente = models.BooleanField(
+        "en attente de validation", default=False,
+        help_text="Demande de compte à valider par l'Administrateur ou le RH.",
+    )
     date_creation = models.DateTimeField("date de création", default=timezone.now)
 
     objects = UtilisateurManager()
@@ -46,10 +53,7 @@ class Utilisateur(AbstractBaseUser, PermissionsMixin):
 
     def clean(self):
         super().clean()
-        if self.role == self.Role.STAGIAIRE:
-            if self.matricule:
-                raise ValidationError({"matricule": "Un stagiaire n'a pas de matricule."})
-        elif not self.matricule and not self.is_superuser:
+        if not self.matricule and not self.is_superuser:
             raise ValidationError(
                 {"matricule": "Le matricule est obligatoire pour le personnel permanent."}
             )
@@ -66,15 +70,33 @@ class Utilisateur(AbstractBaseUser, PermissionsMixin):
     def est_administrateur(self):
         return self.role == self.Role.ADMINISTRATEUR
 
-    @property
-    def est_stagiaire(self):
-        return self.role == self.Role.STAGIAIRE
+    # @property
+    # def est_stagiaire(self):
+    #     return self.role == self.Role.STAGIAIRE
 
     @property
     def peut_modifier(self):
-        """Droit de créer et modifier (Administrateur et Agent RH)."""
-        return self.role in (self.Role.ADMINISTRATEUR, self.Role.AGENT_RH)
+        """Droit de créer et modifier (Administrateur, Agent RH, ou responsable de service)."""
+        # 1. Si c'est un Admin ou un Agent RH, c'est oui
+        if self.role in (self.Role.ADMINISTRATEUR, self.Role.AGENT_RH):
+            return True
+        
+        # 2. Sinon, on vérifie directement s'il gère des services (SANS appeler services_stagiaires)
+        from .permissions import services_geres
+        return services_geres(self).exists()
 
 
 
         # numero_piece = models.CharField("numéro de pièce", max_length=30, unique=True)
+
+    @property
+    def peut_ajouter_stagiaires(self):
+        """Administrateur, Agent RH, ou responsable d'au moins un service."""
+        from .permissions import services_stagiaires
+        return services_stagiaires(self).exists()
+
+    @property
+    def peut_ajouter_agents(self):
+        """Administrateur, Agent RH, ou responsable d'un service qui accepte des journaliers."""
+        from .permissions import services_agents
+        return services_agents(self).exists()

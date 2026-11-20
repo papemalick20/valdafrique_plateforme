@@ -1,79 +1,86 @@
-from django.db import transaction
-from django.utils import timezone
+import unicodedata
 
-from apps.personnel.models import Stagiaire, Statut
+from django.conf import settings
+from django.core.mail import send_mail
+from django.db import transaction
+from django.db.models import Q
+from django.urls import reverse
+
+from apps.audit.models import AuditLog
+from apps.audit.services import enregistrer_action
+from apps.personnel.models import PersonnelPermanent, Statut
 
 from .models import Utilisateur
-from django.conf import settings
-from django.contrib.auth.tokens import default_token_generator
-from django.core.mail import send_mail
-from django.urls import reverse
-from django.utils.encoding import force_bytes
-from django.utils.http import urlsafe_base64_encode
 
 
-def envoyer_lien_activation(request, utilisateur):
-    uid = urlsafe_base64_encode(force_bytes(utilisateur.pk))
-    token = default_token_generator.make_token(utilisateur)
-    lien = request.build_absolute_uri(reverse("activation", args=[uid, token]))
-    send_mail(
-        subject="Activation de votre compte – Valdafrique",
+def _normaliser(texte):
+    """Minuscules, sans accents ni espaces : « Séne  » et « sene » sont identiques."""
+    texte = unicodedata.normalize("NFKD", texte or "")
+    texte = "".join(c for c in texte if not unicodedata.combining(c))
+    return "".join(c for c in texte.casefold() if c.isalnum())
+
+
+def noms_concordent(compte, fiche):
+    return (_normaliser(compte.nom) == _normaliser(fiche.nom)
+            and _normaliser(compte.prenom) == _normaliser(fiche.prenom))
+
+
+@transaction.atomic
+def creer_compte(request, donnees):
+    """Crée la demande de compte d'un personnel permanent dont la fiche existe déjà.
+
+    La fiche est retrouvée par l'adresse e-mail. Le compte reste en attente de validation.
+    Retourne None si la demande est enregistrée, sinon la raison du refus.
+    """
+    email = donnees["email"].strip().lower()
+    fiche = PersonnelPermanent.objects.filter(email__iexact=email).first()
+    if fiche is None:
+        return "aucune fiche n'est enregistrée avec cette adresse e-mail"
+    if fiche.statut != Statut.ACTIF:
+        return "la fiche est inactive"
+    if fiche.utilisateur_id:
+        return "un compte existe déjà pour cette fiche"
+    if Utilisateur.objects.filter(
+        Q(email__iexact=email) | Q(matricule__iexact=fiche.matricule)
+    ).exists():
+        return "un compte existe déjà avec cet e-mail ou ce matricule"
+
+    role = (
+        Utilisateur.Role.RESPONSABLE
+        if fiche.services_diriges.exists()
+        else Utilisateur.Role.CONSULTATION
+    )
+    utilisateur = Utilisateur.objects.create_user(
+        email=email, password=donnees["password1"],
+        nom=donnees["nom"].strip(), prenom=donnees["prenom"].strip(),
+        matricule=fiche.matricule,          # attribué par l'Administrateur, jamais saisi ici
+        role=role, is_active=False, en_attente=True,
+    )
+    fiche.utilisateur = utilisateur
+    fiche.save(update_fields=["utilisateur", "date_modification"])
+
+    enregistrer_action(
+        AuditLog.Action.CREATION, utilisateur, utilisateur, request=request,
+        description="Demande de compte (en attente de validation)",
+    )
+    return None
+
+
+def notifier_validation(request, utilisateur):
+    """Envoie le matricule de connexion. Retourne True si l'e-mail est parti."""
+    lien = request.build_absolute_uri(reverse("connexion"))
+    envoyes = send_mail(
+        subject="Votre compte Valdafrique est validé",
         message=(
             f"Bonjour {utilisateur.prenom},\n\n"
-            "Pour activer votre compte sur la plateforme de gestion des personnels, "
-            f"cliquez sur ce lien :\n{lien}\n\n"
-            "Si vous n'êtes pas à l'origine de cette demande, ignorez ce message."
+            "Votre compte sur la plateforme de gestion des personnels a été validé.\n\n"
+            f"Votre matricule de connexion : {utilisateur.matricule}\n"
+            f"Votre rôle : {utilisateur.get_role_display()}\n\n"
+            "Connectez-vous avec ce matricule (ou votre adresse e-mail) et le mot de passe "
+            f"choisi lors de la création de votre compte :\n{lien}\n"
         ),
         from_email=settings.DEFAULT_FROM_EMAIL,
         recipient_list=[utilisateur.email],
+        fail_silently=True,
     )
-
-@transaction.atomic
-def inscrire_stagiaire(request, donnees):
-    """Crée le compte et la fiche du stagiaire en une seule opération.
-
-    Retourne None si tout s'est bien passé, sinon la raison du refus.
-    Si l'envoi de l'e-mail échoue, tout est annulé (rien n'est enregistré).
-    """
-    email = donnees["email"]
-
-    if Utilisateur.objects.filter(email__iexact=email).exists():
-        return "un utilisateur existe déjà avec cette adresse"
-
-    fiche = Stagiaire.objects.filter(email__iexact=email).first()
-    if fiche is not None:
-        # Fiche déjà créée par le RH : on y rattache le compte
-        if fiche.utilisateur_id:
-            return "la fiche a déjà un compte"
-        if fiche.statut != Statut.ACTIF or (
-            fiche.date_fin and fiche.date_fin < timezone.localdate()
-        ):
-            return "la fiche est inactive ou le stage est terminé"
-        nom, prenom = fiche.nom, fiche.prenom
-    else:
-        nom, prenom = donnees["nom"], donnees["prenom"]
-
-    utilisateur = Utilisateur.objects.create_user(
-        email=email,
-        password=donnees["password1"],
-        nom=nom,
-        prenom=prenom,
-        role=Utilisateur.Role.STAGIAIRE,
-        is_active=False,   # activé après clic sur le lien reçu par e-mail
-    )
-
-    if fiche is None:
-        fiche = Stagiaire(
-            nom=nom,
-            prenom=prenom,
-            email=email,
-            etablissement=donnees["etablissement"],
-            service=donnees["service"],
-            duree_mois=donnees["duree_mois"],
-            statut=Statut.INACTIF,   # devient Actif à l'activation du compte
-        )
-    fiche.utilisateur = utilisateur
-    fiche.save()
-
-    envoyer_lien_activation(request, utilisateur)
-    return None
+    return bool(envoyes)

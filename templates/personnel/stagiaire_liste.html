@@ -3,7 +3,7 @@
 {% block titre_page %}Stagiaires{% endblock %}
 {% block sous_titre %}<p class="sous-titre">{{ page_obj.paginator.count }} stagiaire{{ page_obj.paginator.count|pluralize }}</p>{% endblock %}
 {% block actions %}
-  {% if user.peut_modifier %}<a class="btn btn-primary" href="{% url 'personnel:stagiaire_creation' %}"><i class="bi bi-plus-lg"></i> Nouveau</a>{% endif %}
+  {% if user.peut_ajouter_stagiaires %}<a class="btn btn-primary" href="{% url 'personnel:stagiaire_creation' %}"><i class="bi bi-plus-lg"></i> Nouveau</a>{% endif %}
 {% endblock %}
 {% block contenu %}
 <div class="card mb-3"><div class="card-body pb-1">

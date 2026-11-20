@@ -7,40 +7,55 @@
   </a>
 
   <nav class="sidebar-nav">
-    {% if user.est_stagiaire %}
-      <p class="nav-section">Mon espace</p>
-      <a class="nav-link {% if vue == 'ma_fiche' %}active{% endif %}" href="{% url 'ma_fiche' %}">
-        <i class="bi bi-person-badge"></i> Ma fiche de stage
-      </a>
-    {% else %}
       <p class="nav-section">Général</p>
-      <a class="nav-link {% if vue == 'accueil' %}active{% endif %}" href="{% url 'accueil' %}">
-        <i class="bi bi-house-door"></i> Accueil
+      {% if user.role == "RESP" %}
+      <a class="nav-link {% if vue == 'mon_espace' %}active{% endif %}" href="{% url 'personnel:mon_espace' %}">
+        <i class="bi bi-house-door"></i> Mon espace
       </a>
-      <span class="nav-link disabled" title="Bientôt disponible"><i class="bi bi-speedometer2"></i> Tableau de bord <span class="badge-soon">Bientôt</span></span>
+      {% else %}
+      <a class="nav-link {% if vue == 'tableau_de_bord' %}active{% endif %}" href="{% url 'reporting:tableau_de_bord' %}">
+        <i class="bi bi-speedometer2"></i> Tableau de bord
+      </a>
+      {% endif %}
 
       <p class="nav-section">Personnel</p>
-      <a class="nav-link {% if 'permanent' in vue %}active{% endif %}" href="{% url 'personnel:permanent_liste' %}">
-        <i class="bi bi-person-vcard"></i> Personnel permanent
-      </a>
+       {% if user.role != "RESP" %}
+        <a class="nav-link {% if 'permanent' in vue %}active{% endif %}" href="{% url 'personnel:permanent_liste' %}">
+          <i class="bi bi-person-vcard"></i> Personnel permanent
+        </a>
+      {% endif %}
       <a class="nav-link {% if request.resolver_match.namespace == 'personnel' and 'agent' in vue %}active{% endif %}" href="{% url 'personnel:agent_liste' %}">
         <i class="bi bi-people"></i> Journaliers et prestataires
       </a>
-            <a class="nav-link {% if 'stagiaire' in vue %}active{% endif %}" href="{% url 'personnel:stagiaire_liste' %}">
+      <a class="nav-link {% if 'stagiaire' in vue %}active{% endif %}" href="{% url 'personnel:stagiaire_liste' %}">
         <i class="bi bi-mortarboard"></i> Stagiaires
       </a>
-      <span class="nav-link disabled" title="Bientôt disponible"><i class="bi bi-file-earmark-text"></i> Contrats journaliers <span class="badge-soon">Bientôt</span></span>
+      <a class="nav-link {% if request.resolver_match.namespace == 'contrats' %}active{% endif %}" href="{% url 'contrats:liste' %}">
+        <i class="bi bi-file-earmark-text"></i> Contrats journaliers
+      </a>
 
       <p class="nav-section">Rapports</p>
-      <span class="nav-link disabled" title="Bientôt disponible"><i class="bi bi-download"></i> Exports Excel / PDF <span class="badge-soon">Bientôt</span></span>
-
+      <a class="nav-link {% if vue == 'rapport' %}active{% endif %}" href="{% url 'reporting:rapport' %}">
+        <i class="bi bi-bar-chart-line"></i> Rapports et filtres
+      </a>
+      
+        {% if user.peut_modifier %}
+        <p class="nav-section">Comptes</p>
+        <a class="nav-link {% if vue == 'comptes_a_valider' %}active{% endif %}" href="{% url 'comptes_a_valider' %}">
+        <i class="bi bi-person-check"></i> Comptes à valider
+        {% if nb_comptes_en_attente %}<span class="badge-soon" style="background:#f59e0b;color:#1e2a24">{{ nb_comptes_en_attente }}</span>{% endif %}
+        </a>
+      {% endif %}
       {% if user.est_administrateur %}
         <p class="nav-section">Administration</p>
-        <span class="nav-link disabled" title="Bientôt disponible"><i class="bi bi-shield-check"></i> Journal d'audit <span class="badge-soon">Bientôt</span></span>
-        <span class="nav-link disabled" title="Bientôt disponible"><i class="bi bi-arrow-repeat"></i> Synchronisation <span class="badge-soon">Bientôt</span></span>
+          <a class="nav-link {% if request.resolver_match.namespace == 'audit' %}active{% endif %}" href="{% url 'audit:liste' %}">
+            <i class="bi bi-shield-check"></i> Journal d'audit
+          </a>
+        <a class="nav-link {% if request.resolver_match.namespace == 'synchro' %}active{% endif %}" href="{% url 'synchro:liste' %}">
+          <i class="bi bi-arrow-repeat"></i> Synchronisation
+        </a>
         <a class="nav-link" href="{% url 'admin:index' %}"><i class="bi bi-gear"></i> Administration Django</a>
       {% endif %}
-    {% endif %}
   </nav>
 
   <div class="sidebar-footer">Version de développement</div>

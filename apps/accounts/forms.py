@@ -1,10 +1,8 @@
-from apps.organisation.models import Service
-from apps.personnel.models import Stagiaire
 from django import forms
 from django.contrib.auth import password_validation
 from django.contrib.auth.forms import AuthenticationForm, UserChangeForm, UserCreationForm
 from django.core.exceptions import ValidationError
-
+from apps.organisation.models import Service
 from .models import Utilisateur
 
 
@@ -34,18 +32,29 @@ class ConnexionForm(AuthenticationForm):
         "inactive": "Ce compte n'est pas activé.",
     }
 
+    def clean(self):
+        try:
+            return super().clean()
+        except forms.ValidationError:
+            identifiant = (self.cleaned_data.get("username") or "").strip()
+            mot_de_passe = self.cleaned_data.get("password")
+            if identifiant and mot_de_passe:
+                champ = "email__iexact" if "@" in identifiant else "matricule__iexact"
+                compte = Utilisateur.objects.filter(**{champ: identifiant}, en_attente=True).first()
+                if compte and compte.check_password(mot_de_passe):
+                    raise forms.ValidationError(
+                        "Votre demande de compte est en attente de validation par le service RH "
+                        "ou l'Administrateur.", code="en_attente",
+                    )
+            raise
 
-class InscriptionStagiaireForm(forms.Form):
+
+class InscriptionForm(forms.Form):
     nom = forms.CharField(label="Nom", max_length=100)
     prenom = forms.CharField(label="Prénom", max_length=100)
-    email = forms.EmailField(label="Adresse e-mail")
-    etablissement = forms.CharField(label="Établissement", max_length=200)
-    service = forms.ModelChoiceField(
-        label="Service d'affectation",
-        queryset=Service.objects.filter(actif=True).order_by("nom"),
-    )
-    duree_mois = forms.TypedChoiceField(
-        label="Durée du stage", choices=Stagiaire.Duree.choices, coerce=int
+    email = forms.EmailField(
+        label="Adresse e-mail",
+        help_text="L'adresse enregistrée par l'administration sur votre fiche.",
     )
     password1 = forms.CharField(
         label="Mot de passe", strip=False, widget=forms.PasswordInput,

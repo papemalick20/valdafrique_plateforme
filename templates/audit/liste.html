@@ -1,0 +1,52 @@
+{% extends "base.html" %}{% load crispy_forms_filters grille %}
+{% block titre %}Journal d'audit{% endblock %}
+{% block titre_page %}Journal d'audit{% endblock %}
+{% block sous_titre %}<p class="sous-titre">Trace de toutes les actions sensibles : qui a fait quoi, et quand. Lecture seule.</p>{% endblock %}
+
+{% block contenu %}
+<div class="row g-3 mb-3">
+  <div class="col-md-6 col-xl-3"><div class="card stat-card"><div class="stat-icon"><i class="bi bi-journal-text"></i></div>
+    <div><div class="stat-value">{{ page_obj.paginator.count }}</div><div class="stat-label">Événements (selon les filtres)</div></div></div></div>
+  <div class="col-md-6 col-xl-3"><div class="card stat-card"><div class="stat-icon" {% if echecs_24h %}style="background:#fdecea;color:#b42318"{% endif %}><i class="bi bi-shield-exclamation"></i></div>
+    <div><div class="stat-value">{{ echecs_24h }}</div><div class="stat-label">Connexions échouées (24 h)</div></div></div></div>
+</div>
+
+<div class="card mb-3"><div class="card-body pb-1">
+  <form method="get" class="row g-3 align-items-end" data-no-lock>
+    {% include "partials/filtre_caches.html" %}
+    <div class="col-md-4">{{ filter.form.q|as_crispy_field }}</div>
+    <div class="col-md-3">{{ filter.form.action|as_crispy_field }}</div>
+    <div class="col-md-2">{{ filter.form.du|as_crispy_field }}</div>
+    <div class="col-md-2">{{ filter.form.au|as_crispy_field }}</div>
+    <div class="col-md-1 mb-3 d-flex gap-1">
+      <button class="btn btn-primary flex-fill" type="submit" title="Filtrer"><i class="bi bi-search"></i></button>
+      <a class="btn btn-outline-secondary flex-fill" href="{% url 'audit:liste' %}" title="Réinitialiser"><i class="bi bi-x-lg"></i></a>
+    </div>
+  </form>
+</div></div>
+
+{% include "partials/taille_page.html" %}
+<div class="card"><div class="table-responsive">
+  <table class="table table-modern">
+    <thead><tr>
+      {% en_tete_tri "Date" "date" %}{% en_tete_tri "Utilisateur" "utilisateur" %}{% en_tete_tri "Action" "action" %}
+      <th>Objet</th><th>Détail</th><th>Adresse IP</th>
+    </tr></thead>
+    <tbody>
+    {% for e in object_list %}
+      <tr>
+        <td class="text-nowrap">{{ e.date|date:"d/m/Y H:i:s" }}</td>
+        <td>{{ e.utilisateur_email|default:"Système" }}</td>
+        <td><span class="badge-statut {% if e.action == 'ECHEC_CONNEXION' or e.action == 'DESACTIVATION' %}badge-expire{% elif e.action == 'CREATION' %}badge-actif{% elif e.action == 'MODIFICATION' or e.action == 'RENOUVELLEMENT' or e.action == 'PROMOTION' %}badge-avenir{% else %}badge-inactif{% endif %}">{{ e.get_action_display }}</span></td>
+        <td class="small">{% if e.entite_type %}{{ e.entite_type }}{% if e.entite_id %} <span class="text-muted">#{{ e.entite_id }}</span>{% endif %}{% else %}—{% endif %}</td>
+        <td class="small">{{ e.description|default:"—"|truncatechars:90 }}</td>
+        <td class="small text-muted">{{ e.adresse_ip|default:"—" }}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="6" class="text-center text-muted py-5">Aucun événement ne correspond à ces critères.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div></div>
+{% include "partials/pagination.html" %}
+{% endblock %}

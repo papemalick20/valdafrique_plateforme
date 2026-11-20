@@ -8,7 +8,11 @@ from django.views.generic import CreateView, DetailView, UpdateView
 from django_filters.views import FilterView
 
 from apps.accounts.models import Utilisateur
-from apps.accounts.permissions import EcritureMixin, LectureMixin, ecriture_requise
+from apps.accounts.permissions import (
+    EcritureMixin, LectureMixin, PersonnelPermanentAccesMixin, agents_visibles,
+    ecriture_requise, peut_gerer_agent, peut_gerer_stagiaire, services_agents,
+    services_geres, services_stagiaires, stagiaires_visibles,
+)
 from apps.audit.models import AuditLog
 from apps.audit.services import enregistrer_action
 from apps.contrats.models import ContratJournalier
@@ -20,6 +24,10 @@ from .models import AgentExterne, PersonnelPermanent, Stagiaire, Statut
 from .services import renouveler_stage
 from .mixins import GrilleMixin
 
+from datetime import timedelta
+
+from django.utils import timezone
+from django.views.generic import TemplateView
 
 class AgentListeView(LectureMixin, FilterView):
     model = AgentExterne
@@ -28,7 +36,8 @@ class AgentListeView(LectureMixin, FilterView):
     paginate_by = 20
 
     def get_queryset(self):
-        return AgentExterne.objects.select_related("service").prefetch_related("contrats")
+        base = AgentExterne.objects.select_related("service").prefetch_related("contrats")
+        return self.ordonner(agents_visibles(self.request.user, base))
 
     def get_context_data(self, **kwargs):
         contexte = super().get_context_data(**kwargs)
@@ -44,7 +53,8 @@ class AgentDetailView(LectureMixin, DetailView):
     template_name = "personnel/agent_detail.html"
 
     def get_queryset(self):
-        return AgentExterne.objects.select_related("service").prefetch_related("contrats")
+        base = AgentExterne.objects.select_related("service").prefetch_related("contrats")
+        return agents_visibles(self.request.user, base)
 
     def get_context_data(self, **kwargs):
         contexte = super().get_context_data(**kwargs)
@@ -56,6 +66,10 @@ class AgentDetailView(LectureMixin, DetailView):
             and not agent.est_prestataire
             and not ContratJournalier.objects.filter(contrat_precedent=dernier).exists()
         )
+        contexte["peut_saisir"] = (
+            self.request.user.peut_modifier
+            or agent.service_id in set(services_geres(self.request.user).values_list("pk", flat=True))
+        )
         return contexte
 
 
@@ -65,6 +79,7 @@ class AgentCreationView(EcritureMixin, CreateView):
     template_name = "personnel/agent_form.html"
 
     def form_valid(self, form):
+        form.instance.cree_par = self.request.user
         try:
             with transaction.atomic():   # tout est enregistré, ou rien
                 agent = form.save()
@@ -160,7 +175,7 @@ class AgentListeView(GrilleMixin, FilterView):
 
     def get_queryset(self):
         base = AgentExterne.objects.select_related("service").prefetch_related("contrats")
-        return self.ordonner(base)
+        return self.ordonner(agents_visibles(self.request.user, base))
 
 
 class PermanentListeView(GrilleMixin, FilterView):
@@ -179,22 +194,33 @@ class PermanentListeView(GrilleMixin, FilterView):
         return self.ordonner(PersonnelPermanent.objects.select_related("service", "utilisateur"))
 
 
-class StagiaireListeView(GrilleMixin, FilterView):
-    model = Stagiaire
-    filterset_class = StagiaireFilter
-    template_name = "personnel/stagiaire_liste.html"
-    tris = {
-        "nom": ("nom", "prenom"),
-        "etablissement": ("etablissement", "nom"),
-        "service": ("service__nom", "nom"),
-        "duree": ("duree_mois", "nom"),
-        "debut": ("date_debut", "nom"),
-        "statut": ("statut", "nom"),
-    }
+# class StagiaireListeView(GrilleMixin, FilterView):
+#     model = Stagiaire
+#     filterset_class = StagiaireFilter
+#     template_name = "personnel/stagiaire_liste.html"
+#     tris = {
+#         "nom": ("nom", "prenom"),
+#         "etablissement": ("etablissement", "nom"),
+#         "service": ("service__nom", "nom"),
+#         "duree": ("duree_mois", "nom"),
+#         "debut": ("date_debut", "nom"),
+#         "statut": ("statut", "nom"),
+#     }
 
-    def get_queryset(self):
-        return self.ordonner(Stagiaire.objects.select_related("service", "utilisateur"))
-
+#     def get_queryset(self):
+#         user = self.request.user
+#         #return self.ordonner(Stagiaire.objects.select_related("service", "utilisateur"))
+#         # 1. Si c'est un Admin ou un Agent RH, on retourne TOUS les stagiaires
+#         if user.role in (user.Role.ADMINISTRATEUR, user.Role.AGENT_RH):
+#             return Stagiaire.objects.all()
+        
+#         # 2. Sinon, on récupère les services autorisés pour ce responsable
+#         from apps.organisation.permissions import services_stagiaires
+#         services_autorises = services_stagiaires(user)
+        
+#         # 3. On filtre les stagiaires qui appartiennent à ces services
+#         # (Attention : vérifiez si le champ dans votre modèle Stagiaire s'appelle bien 'service')
+#         return Stagiaire.objects.filter(service__in=services_autorises)
 
 class FormulaireMixin:
     """Formulaire unique (création et modification) : titre, aide et bouton Annuler."""
@@ -256,7 +282,7 @@ def _basculer_statut(request, objet, nom_detail):
 
 # ---------- Personnel permanent ----------
 
-class PermanentListeView(GrilleMixin, FilterView):
+class PermanentDetailView(PersonnelPermanentAccesMixin, DetailView):
     model = PersonnelPermanent
     filterset_class = PersonnelPermanentFilter
     template_name = "personnel/permanent_liste.html"
@@ -269,10 +295,11 @@ class PermanentListeView(GrilleMixin, FilterView):
     }
 
     def get_queryset(self):
-        return self.ordonner(PersonnelPermanent.objects.select_related("service", "utilisateur"))
+        base = PersonnelPermanent.objects.select_related("service", "utilisateur")
+        return self.ordonner(base.exclude(utilisateur__en_attente=True))
 
 
-class PermanentDetailView(LectureMixin, DetailView):
+class PermanentDetailView(PersonnelPermanentAccesMixin, DetailView):
     model = PersonnelPermanent
     context_object_name = "personne"
     template_name = "personnel/permanent_detail.html"
@@ -285,8 +312,8 @@ class PermanentCreationView(EcritureMixin, FormulaireMixin, CreateView):
     model = PersonnelPermanent
     form_class = PersonnelPermanentForm
     titre_creation = "Nouveau personnel permanent"
-    aide = ("Le compte de connexion se crée dans l'administration avec le même matricule : "
-            "il est alors relié automatiquement à cette fiche.")
+    aide = ("Le matricule est attribué ici. La personne crée ensuite son compte avec cette adresse e-mail "
+            "(sans saisir de matricule) ; son matricule de connexion lui est envoyé à la validation.")
     nom_liste, nom_detail = "permanent_liste", "permanent_detail"
     action = AuditLog.Action.CREATION
     message = "La fiche a été créée."
@@ -330,7 +357,8 @@ class StagiaireListeView(GrilleMixin, FilterView):
     }
 
     def get_queryset(self):
-        return self.ordonner(Stagiaire.objects.select_related("service", "utilisateur"))
+        base = Stagiaire.objects.select_related("service")
+        return self.ordonner(stagiaires_visibles(self.request.user, base))
 
 
 class StagiaireDetailView(LectureMixin, DetailView):
@@ -339,7 +367,8 @@ class StagiaireDetailView(LectureMixin, DetailView):
     template_name = "personnel/stagiaire_detail.html"
 
     def get_queryset(self):
-        return Stagiaire.objects.select_related("service", "utilisateur")
+        base = Stagiaire.objects.select_related("service")
+        return stagiaires_visibles(self.request.user, base)
 
     def get_context_data(self, **kwargs):
         contexte = super().get_context_data(**kwargs)
@@ -359,6 +388,13 @@ class StagiaireCreationView(EcritureMixin, FormulaireMixin, CreateView):
     action = AuditLog.Action.CREATION
     message = "La fiche a été créée."
 
+    def test_func(self):
+        # Utilise exactement la même règle que le template
+        return super().test_func() or self.request.user.peut_ajouter_stagiaires
+
+    def form_valid(self, form):
+        form.instance.cree_par = self.request.user
+        return super().form_valid(form)
 
 class StagiaireModificationView(EcritureMixin, FormulaireMixin, UpdateView):
     model = Stagiaire
@@ -366,6 +402,14 @@ class StagiaireModificationView(EcritureMixin, FormulaireMixin, UpdateView):
     lignes = 4
     nom_liste, nom_detail = "stagiaire_liste", "stagiaire_detail"
 
+    def test_func(self):
+        super_test = super().test_func()
+        if super_test:
+            return True
+        
+        # Exemple de vérification si le stagiaire est dans les services gérés par l'utilisateur
+        stagiaire = self.get_object()
+        return stagiaire.service in services_stagiaires(self.request.user)
 
 @ecriture_requise
 @require_POST
@@ -387,3 +431,35 @@ def stagiaire_renouveler(request, pk):
         enregistrer_action(AuditLog.Action.RENOUVELLEMENT, request.user, stagiaire, request=request)
         messages.success(request, f"Stage prolongé jusqu'au {stagiaire.date_fin:%d/%m/%Y}.")
     return redirect("personnel:stagiaire_detail", pk=stagiaire.pk)
+
+
+# ---------- Page d'accueil du responsable de service ----------
+
+class MonEspaceView(LectureMixin, TemplateView):
+    template_name = "personnel/mon_espace.html"
+
+    def dispatch(self, request, *args, **kwargs):
+        # Cette page est réservée aux responsables de service
+        if request.user.is_authenticated and request.user.role != request.user.Role.RESPONSABLE:
+            return redirect("reporting:tableau_de_bord")
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_context_data(self, **kwargs):
+        contexte = super().get_context_data(**kwargs)
+        utilisateur = self.request.user
+        jour = timezone.localdate()
+        stagiaires = (
+            Stagiaire.objects.filter(cree_par=utilisateur)
+            .select_related("service").order_by("-date_debut")
+        )
+        actifs = stagiaires.filter(statut=Statut.ACTIF)
+        contexte.update(
+            services=services_geres(utilisateur).order_by("nom"),
+            stagiaires=stagiaires,
+            nb_total=stagiaires.count(),
+            nb_en_cours=actifs.filter(date_debut__lte=jour, date_fin__gte=jour).count(),
+            nb_bientot=actifs.filter(
+                date_fin__gte=jour, date_fin__lte=jour + timedelta(days=30)
+            ).count(),
+        )
+        return contexte

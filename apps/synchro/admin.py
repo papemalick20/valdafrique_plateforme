@@ -5,7 +5,7 @@ from .models import SyncLog
 
 @admin.register(SyncLog)
 class SyncLogAdmin(admin.ModelAdmin):
-    list_display = ("date_execution", "source", "statut", "nb_lignes", "declencheur", "duree_secondes")
+    list_display = ("date_execution", "source", "statut", "nb_lignes", "declencheur", "duree_secondes", "nb_crees", "nb_modifies", "nb_ignores")
     list_filter = ("statut", "declencheur")
     date_hierarchy = "date_execution"
 

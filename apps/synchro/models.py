@@ -17,6 +17,9 @@ class SyncLog(models.Model):
     date_execution = models.DateTimeField("date d'exécution", auto_now_add=True, db_index=True)
     source = models.CharField("source", max_length=150)
     nb_lignes = models.PositiveIntegerField("lignes transférées", default=0)
+    nb_crees = models.PositiveIntegerField("fiches créées", default=0)
+    nb_modifies = models.PositiveIntegerField("fiches modifiées", default=0)
+    nb_ignores = models.PositiveIntegerField("lignes ignorées", default=0)
     statut = models.CharField("statut", max_length=10, choices=Statut.choices)
     declencheur = models.CharField(
         "déclenchement", max_length=10, choices=Declencheur.choices, default=Declencheur.AUTO

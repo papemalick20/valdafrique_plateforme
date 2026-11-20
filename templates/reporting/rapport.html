@@ -1,0 +1,45 @@
+{% extends "base.html" %}{% load crispy_forms_filters grille rapport %}
+{% block titre %}Rapports{% endblock %}
+{% block titre_page %}Rapports{% endblock %}
+{% block sous_titre %}<p class="sous-titre">{{ titre_rapport }} · {{ page_obj.paginator.count }} résultat{{ page_obj.paginator.count|pluralize }}</p>{% endblock %}
+{% block actions %}
+  {% if page_obj.paginator.count %}
+  <a class="btn btn-outline-primary" href="{% url 'reporting:export' 'excel' %}?{{ request.GET.urlencode }}"><i class="bi bi-file-earmark-excel"></i> Excel</a>
+  <a class="btn btn-outline-primary" href="{% url 'reporting:export' 'pdf' %}?{{ request.GET.urlencode }}"><i class="bi bi-file-earmark-pdf"></i> PDF</a>
+  {% endif %}
+{% endblock %}
+
+{% block contenu %}
+<div class="card mb-3"><div class="card-body pb-1">
+  <form method="get" class="row g-3 align-items-end" data-no-lock>
+    {% include "partials/filtre_caches.html" %}
+    <div class="col-md-3">{{ form.type|as_crispy_field }}</div>
+    <div class="col-md-2">{{ form.date_debut|as_crispy_field }}</div>
+    <div class="col-md-2">{{ form.date_fin|as_crispy_field }}</div>
+    <div class="col-md-2">{{ form.service|as_crispy_field }}</div>
+    <div class="col-md-1">{{ form.statut|as_crispy_field }}</div>
+    <div class="col-md-2 mb-3 d-flex gap-2">
+      <button class="btn btn-primary flex-fill" type="submit"><i class="bi bi-funnel"></i></button>
+      <a class="btn btn-outline-secondary flex-fill" href="{% url 'reporting:rapport' %}" title="Réinitialiser"><i class="bi bi-x-lg"></i></a>
+    </div>
+  </form>
+  {% if form.errors %}<div class="alert alert-danger">{% for erreur in form.non_field_errors %}{{ erreur }} {% endfor %}</div>{% endif %}
+</div></div>
+
+<p class="small text-muted"><i class="bi bi-info-circle me-1"></i>{{ note_periode }}</p>
+
+{% include "partials/taille_page.html" %}
+<div class="card"><div class="table-responsive">
+  <table class="table table-modern">
+    <thead><tr>{% for e in en_tetes %}<th>{{ e }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for ligne in lignes %}
+      <tr>{% for valeur in ligne %}<td>{{ valeur|cellule }}</td>{% endfor %}</tr>
+    {% empty %}
+      <tr><td colspan="{{ en_tetes|length }}" class="text-center text-muted py-5">Aucun résultat pour ces critères.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div></div>
+{% include "partials/pagination.html" %}
+{% endblock %}

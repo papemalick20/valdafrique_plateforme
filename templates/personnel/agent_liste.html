@@ -3,7 +3,7 @@
 {% block titre_page %}Journaliers et prestataires{% endblock %}
 {% block sous_titre %}<p class="sous-titre">{{ page_obj.paginator.count }} agent{{ page_obj.paginator.count|pluralize }} trouvé{{ page_obj.paginator.count|pluralize }}</p>{% endblock %}
 {% block actions %}
-  {% if user.peut_modifier %}<a class="btn btn-primary" href="{% url 'personnel:agent_creation' %}"><i class="bi bi-plus-lg"></i> Nouvel agent</a>{% endif %}
+  {% if user.peut_ajouter_agents %}<a class="btn btn-primary" href="{% url 'personnel:agent_creation' %}"><i class="bi bi-plus-lg"></i> Nouvel agent</a>{% endif %}
 {% endblock %}
 
 {% block contenu %}

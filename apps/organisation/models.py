@@ -15,7 +15,14 @@ class Service(models.Model):
         blank=True,
         related_name="sous_services",
     )
-    responsable = models.CharField("responsable", max_length=150, blank=True)
+    responsable = models.ForeignKey(
+        "personnel.PersonnelPermanent",
+        verbose_name="responsable",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="services_diriges",
+    )
     accepte_journaliers = models.BooleanField("accepte des journaliers", default=False)
     actif = models.BooleanField("actif", default=True)
 

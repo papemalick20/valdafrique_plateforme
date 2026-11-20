@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% load l10n %}
 {% block titre %}{{ agent.nom_complet }}{% endblock %}
 {% block titre_page %}{{ agent.nom|upper }} {{ agent.prenom }}{% endblock %}
 {% block sous_titre %}
@@ -24,6 +24,7 @@
       <dl class="row mb-0">
         <dt class="col-5">N° de pièce</dt><dd class="col-7">{{ agent.numero_piece }}</dd>
         <dt class="col-5">Service d'affection</dt><dd class="col-7">{{ agent.service }}</dd>
+         <dt class="col-5">Ajouté par</dt><dd class="col-7">{% if agent.cree_par %}{{ agent.cree_par.prenom }} {{ agent.cree_par.nom }}{% else %}—{% endif %}</dd>
         <dt class="col-5">Date de début</dt><dd class="col-7">{{ agent.date_debut|date:"d/m/Y"|default:"—" }}</dd>
         {% if agent.societe %}<dt class="col-5">Société</dt><dd class="col-7">{{ agent.societe }}</dd>{% endif %}
         <dt class="col-5">Enregistré le</dt><dd class="col-7">{{ agent.date_creation|date:"d/m/Y" }}</dd>
@@ -55,7 +56,7 @@
     {% endif %}
     <div class="table-responsive">
       <table class="table table-modern">
-        <thead><tr><th>Début</th><th>Fin</th><th>Jours</th><th>H. sup</th><th>Statut</th><th>Renouvellement</th></tr></thead>
+        <thead><tr><th>Début</th><th>Fin</th><th>Jours</th><th>H. sup</th><th>Statut</th><th>Renouvellement</th>{% if peut_saisir %}<th></th>{% endif %}</tr></thead>
         <tbody>
         {% for c in contrats %}
           <tr>
@@ -65,9 +66,19 @@
             <td>{{ c.nb_heures_sup }}</td>
             <td><span class="badge-statut {% if c.statut == 'En cours' %}badge-encours{% elif c.statut == 'Expiré' %}badge-expire{% else %}badge-avenir{% endif %}">{{ c.statut }}</span></td>
             <td class="small text-muted">{% if c.contrat_precedent_id %}{{ c.motif_renouvellement|truncatechars:40 }}{% else %}Contrat initial{% endif %}</td>
+            {% if peut_saisir %}
+            <td class="text-end">
+              <button class="btn btn-sm btn-outline-primary" type="button" data-bs-toggle="modal" data-bs-target="#modalPointage"
+                data-action="{% url 'contrats:pointage' c.pk %}" data-jours="{{ c.nb_jours_effectues }}"
+                data-heures="{{ c.nb_heures_sup|unlocalize }}" data-max="{{ c.duree_jours }}"
+                data-periode="{{ c.date_debut|date:'d/m/Y' }} → {{ c.date_fin|date:'d/m/Y' }}">
+                <i class="bi bi-pencil-square"></i> Saisir
+              </button>
+            </td>
+            {% endif %}
           </tr>
         {% empty %}
-          <tr><td colspan="6" class="text-center text-muted py-4">Aucun contrat.</td></tr>
+          <tr><td colspan="7" class="text-center text-muted py-4">Aucun contrat.</td></tr>
         {% endfor %}
         </tbody>
       </table>
@@ -90,4 +101,5 @@
   </div></div>
 </div>
 {% endif %}
+{% if peut_saisir %}{% include "contrats/_pointage.html" %}{% endif %}
 {% endblock %}

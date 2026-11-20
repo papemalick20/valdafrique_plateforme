@@ -15,9 +15,6 @@
     </button>
     <ul class="dropdown-menu dropdown-menu-end shadow-sm">
       <li><h6 class="dropdown-header">{{ user.email }}</h6></li>
-      {% if user.est_stagiaire %}
-        <li><a class="dropdown-item" href="{% url 'ma_fiche' %}"><i class="bi bi-person-badge me-2"></i>Ma fiche</a></li>
-      {% endif %}
       {% if user.est_administrateur %}
         <li><a class="dropdown-item" href="{% url 'admin:index' %}"><i class="bi bi-gear me-2"></i>Administration</a></li>
       {% endif %}

@@ -1,0 +1,61 @@
+{% extends "base.html" %}{% load grille %}
+{% block titre %}Synchronisation{% endblock %}
+{% block titre_page %}Synchronisation{% endblock %}
+{% block sous_titre %}<p class="sous-titre">Import du personnel permanent depuis la base de Valdafrique (lecture seule).</p>{% endblock %}
+{% block actions %}
+  {% if source_configuree %}
+  <form class="d-inline" method="post" action="{% url 'synchro:lancer' %}">{% csrf_token %}
+    <input type="hidden" name="mode" value="simulation">
+    <button class="btn btn-outline-primary" type="submit"><i class="bi bi-eye"></i> Simuler</button>
+  </form>
+  <form class="d-inline" method="post" action="{% url 'synchro:lancer' %}">{% csrf_token %}
+    <button class="btn btn-primary" type="submit" data-confirm="Lancer la synchronisation maintenant ?"><i class="bi bi-arrow-repeat"></i> Lancer maintenant</button>
+  </form>
+  {% endif %}
+{% endblock %}
+
+{% block contenu %}
+{% if not source_configuree %}
+<div class="alert alert-warning"><i class="bi bi-exclamation-triangle me-2"></i>La base source n'est pas configurée. Renseignez les variables <code>SOURCE_DB_*</code> du fichier <code>.env</code>, puis redémarrez la plateforme.</div>
+{% endif %}
+
+<div class="row g-3 mb-3">
+  <div class="col-md-6 col-xl-3"><div class="card stat-card"><div class="stat-icon"><i class="bi bi-database"></i></div>
+    <div><div class="stat-value fs-5">{% if source_configuree %}Connectée{% else %}Non configurée{% endif %}</div><div class="stat-label">Base source</div></div></div></div>
+  <div class="col-md-6 col-xl-3"><div class="card stat-card"><div class="stat-icon"><i class="bi bi-clock-history"></i></div>
+    <div><div class="stat-value fs-5">{% if derniere %}{{ derniere.date_execution|date:"d/m/Y H:i" }}{% else %}Jamais{% endif %}</div><div class="stat-label">Dernière synchronisation</div></div></div></div>
+  <div class="col-md-6 col-xl-3"><div class="card stat-card"><div class="stat-icon"><i class="bi bi-person-plus"></i></div>
+    <div><div class="stat-value">{{ derniere.nb_crees|default:0 }}</div><div class="stat-label">Fiches créées (dernière)</div></div></div></div>
+  <div class="col-md-6 col-xl-3"><div class="card stat-card"><div class="stat-icon"><i class="bi bi-pencil"></i></div>
+    <div><div class="stat-value">{{ derniere.nb_modifies|default:0 }}</div><div class="stat-label">Fiches modifiées (dernière)</div></div></div></div>
+</div>
+
+<div class="alert alert-info small"><i class="bi bi-info-circle me-2"></i>Exécution automatique : planifiez la commande <code>python manage.py sync_donnees</code> sur le serveur (par exemple toutes les 30 minutes avec <code>cron</code>). Le bouton « Simuler » calcule le résultat sans rien enregistrer.</div>
+
+{% include "partials/taille_page.html" %}
+<div class="card"><div class="table-responsive">
+  <table class="table table-modern">
+    <thead><tr>
+      {% en_tete_tri "Date" "date" %}<th>Source</th>{% en_tete_tri "Déclenchement" "declenchement" %}<th>Lancée par</th>
+      {% en_tete_tri "Statut" "statut" %}<th>Lues</th><th>Créées</th><th>Modifiées</th><th>Ignorées</th><th>Durée</th><th>Détail</th>
+    </tr></thead>
+    <tbody>
+    {% for s in object_list %}
+      <tr>
+        <td class="text-nowrap">{{ s.date_execution|date:"d/m/Y H:i:s" }}</td>
+        <td>{{ s.source }}</td>
+        <td>{{ s.get_declencheur_display }}</td>
+        <td class="small">{{ s.utilisateur.email|default:"Système" }}</td>
+        <td><span class="badge-statut {% if s.statut == 'SUCCES' %}badge-actif{% elif s.statut == 'PARTIEL' %}badge-avenir{% else %}badge-expire{% endif %}">{{ s.get_statut_display }}</span></td>
+        <td>{{ s.nb_lignes }}</td><td>{{ s.nb_crees }}</td><td>{{ s.nb_modifies }}</td><td>{{ s.nb_ignores }}</td>
+        <td class="small text-muted">{{ s.duree_secondes|default:"—" }} s</td>
+        <td class="small" title="{{ s.message_erreur }}">{{ s.message_erreur|default:"—"|truncatechars:70 }}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="11" class="text-center text-muted py-5">Aucune synchronisation pour le moment.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div></div>
+{% include "partials/pagination.html" %}
+{% endblock %}

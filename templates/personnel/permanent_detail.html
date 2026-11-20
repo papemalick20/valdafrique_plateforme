@@ -17,6 +17,7 @@
   <div class="card-body">
     <dl class="row mb-0">
       <dt class="col-sm-4">Matricule</dt><dd class="col-sm-8">{{ personne.matricule }}</dd>
+      <dt class="col-sm-4">E-mail</dt><dd class="col-sm-8">{{ personne.email|default:"—" }}</dd>
       <dt class="col-sm-4">Fonction</dt><dd class="col-sm-8">{{ personne.fonction|default:"—" }}</dd>
       <dt class="col-sm-4">Service</dt><dd class="col-sm-8">{{ personne.service }}</dd>
       <dt class="col-sm-4">Compte de connexion</dt>

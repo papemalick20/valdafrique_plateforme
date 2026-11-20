@@ -56,6 +56,7 @@ class PersonnelPermanent(Personne):
 
     matricule = models.CharField("matricule", max_length=30, unique=True)
     fonction = models.CharField("fonction", max_length=150, blank=True)
+    email = models.EmailField("adresse e-mail professionnelle", unique=True, null=True, blank=True)
     utilisateur = models.OneToOneField(
         settings.AUTH_USER_MODEL,
         verbose_name="compte utilisateur",
@@ -72,6 +73,10 @@ class PersonnelPermanent(Personne):
 
     def __str__(self):
         return f"{self.nom_complet} ({self.matricule})"
+        def save(self, *args, **kwargs):
+        # Une adresse vide devient NULL (sinon deux fiches sans e-mail seraient en conflit)
+            self.email = (self.email or "").strip().lower() or None
+            super().save(*args, **kwargs)
 
 
 class AgentExterne(Personne):
@@ -80,6 +85,7 @@ class AgentExterne(Personne):
     class TypeAgent(models.TextChoices):
         JOURNALIER = "JOURNALIER", "Journalier"
         PERMANENT = "PERMANENT", "Journalier permanent (prestataire)"
+        
 
     numero_piece = models.CharField("numéro de pièce", max_length=30, unique=True)
     type_agent = models.CharField(
@@ -87,6 +93,10 @@ class AgentExterne(Personne):
     )
     date_debut = models.DateField("date de début", null=True, blank=True)
     societe = models.CharField("société", max_length=150, blank=True)
+    cree_par = models.ForeignKey(
+    settings.AUTH_USER_MODEL, verbose_name="ajouté par", on_delete=models.SET_NULL,
+    null=True, blank=True, editable=False, related_name="agents_ajoutes",
+    )
     historique = HistoricalRecords()
 
     class Meta(Personne.Meta):
@@ -101,7 +111,7 @@ class AgentExterne(Personne):
         if self.service_id and not self.service.accepte_journaliers:
             raise ValidationError(
                 {"service": "Ce service n'accepte pas d'agents journaliers "
-                            "(Production, Magasin ou Laboratoire uniquement)."}
+                            "(Production, Magasin, Laboratoire ou Maintenance uniquement)."}
             )
 
     @property
@@ -131,19 +141,17 @@ class Stagiaire(Personne):
 
     email = models.EmailField("adresse e-mail", unique=True)
     etablissement = models.CharField("établissement", max_length=200)
-    utilisateur = models.OneToOneField(
-        settings.AUTH_USER_MODEL,
-        verbose_name="compte utilisateur",
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="fiche_stagiaire",
-    )
+    
     duree_mois = models.PositiveSmallIntegerField("durée du stage", choices=Duree.choices)
     date_debut = models.DateField("début du stage", default=timezone.localdate)
     date_fin = models.DateField("fin du stage", null=True, blank=True, editable=False)
     nb_renouvellements = models.PositiveSmallIntegerField(
         "renouvellements", default=0, editable=False
+    )
+
+    cree_par = models.ForeignKey(
+    settings.AUTH_USER_MODEL, verbose_name="ajouté par", on_delete=models.SET_NULL,
+    null=True, blank=True, editable=False, related_name="stagiaires_ajoutes",
     )
     historique = HistoricalRecords()
 

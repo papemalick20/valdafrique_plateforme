@@ -9,6 +9,7 @@ urlpatterns = [
     path("deconnexion/", LogoutView.as_view(), name="deconnexion"),
     path("inscription/", views.inscription, name="inscription"),
     path("inscription/envoyee/", views.inscription_envoyee, name="inscription_envoyee"),
-    path("activation/<uidb64>/<token>/", views.activation, name="activation"),
-    path("ma-fiche/", views.ma_fiche, name="ma_fiche"),
+    path("comptes/a-valider/", views.comptes_a_valider, name="comptes_a_valider"),
+    path("comptes/<int:pk>/valider/", views.valider_compte, name="valider_compte"),
+    path("comptes/<int:pk>/refuser/", views.refuser_compte, name="refuser_compte"),
 ]

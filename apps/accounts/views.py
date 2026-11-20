@@ -1,22 +1,19 @@
-from smtplib import SMTPException
-
 from django.conf import settings
-#from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.tokens import default_token_generator
 from django.contrib.auth.views import LoginView
-from django.shortcuts import redirect, render
-from django.utils import timezone
-from django.utils.encoding import force_str
-from django.utils.http import urlsafe_base64_decode
+from django.db import transaction
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
 
-from apps.personnel.models import Stagiaire, Statut
+from apps.audit.models import AuditLog
+from apps.audit.services import enregistrer_action
+from apps.personnel.models import Statut
 
-from .forms import ConnexionForm, InscriptionStagiaireForm
+from .forms import ConnexionForm, InscriptionForm
 from .models import Utilisateur
-from .services import envoyer_lien_activation
-from .services import inscrire_stagiaire
+from .permissions import ecriture_requise
+from .services import creer_compte, noms_concordent, notifier_validation
 
 
 class ConnexionView(LoginView):
@@ -27,30 +24,22 @@ class ConnexionView(LoginView):
 
 @login_required
 def accueil(request):
-    if request.user.est_stagiaire:
-        return redirect("ma_fiche")
-    return render(request, "accounts/accueil.html")
+    if request.user.role == request.user.Role.RESPONSABLE:
+        return redirect("personnel:mon_espace")
+    return redirect("reporting:tableau_de_bord")
 
 
 def inscription(request):
-    """Création de compte du stagiaire : la fiche de stage est créée en même temps."""
+    """Création de compte : nom, prénom, e-mail et mot de passe ; la fiche est retrouvée par l'e-mail."""
     if request.user.is_authenticated:
         return redirect("accueil")
 
-    form = InscriptionStagiaireForm(request.POST or None)
+    form = InscriptionForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
-        try:
-            raison = inscrire_stagiaire(request, form.cleaned_data)
-        except (SMTPException, OSError):
-            messages.error(
-                request,
-                "L'envoi de l'e-mail a échoué. Réessayez plus tard ou contactez le service RH.",
-            )
-            return render(request, "accounts/inscription.html", {"form": form})
-
+        raison = creer_compte(request, form.cleaned_data)
         if raison and settings.DEBUG:
-            messages.warning(request, f"[Mode développement] Compte non créé : {raison}.")
-        # Même réponse en production dans tous les cas : on ne révèle pas si l'adresse est connue
+            messages.warning(request, f"[Mode développement] Demande non enregistrée : {raison}.")
+        # Même réponse dans tous les cas : on ne révèle pas ce qui existe déjà
         return redirect("inscription_envoyee")
     return render(request, "accounts/inscription.html", {"form": form})
 
@@ -59,33 +48,66 @@ def inscription_envoyee(request):
     return render(request, "accounts/inscription_envoyee.html")
 
 
-def activation(request, uidb64, token):
-    try:
-        utilisateur = Utilisateur.objects.get(pk=force_str(urlsafe_base64_decode(uidb64)))
-    except (TypeError, ValueError, OverflowError, Utilisateur.DoesNotExist):
-        utilisateur = None
+# ---------- Validation des demandes ----------
 
-    if (
-        utilisateur
-        and utilisateur.est_stagiaire
-        and default_token_generator.check_token(utilisateur, token)
-    ):
-        if not utilisateur.is_active:
-            utilisateur.is_active = True
-            utilisateur.save(update_fields=["is_active"])
-                # La fiche du stagiaire devient active en même temps que son compte
-            fiche = getattr(utilisateur, "fiche_stagiaire", None)
-            if fiche and fiche.statut != Statut.ACTIF:
-                fiche.statut = Statut.ACTIF
-                fiche.save()
-            messages.success(request, "Votre compte est activé. Vous pouvez vous connecter.")
-            return redirect("connexion")
-        return render(request, "accounts/activation_invalide.html", status=400)
+@ecriture_requise
+def comptes_a_valider(request):
+    comptes = (
+        Utilisateur.objects.filter(en_attente=True)
+        .select_related("fiche_personnel__service").order_by("date_creation")
+    )
+    lignes = []
+    for compte in comptes:
+        fiche = getattr(compte, "fiche_personnel", None)
+        lignes.append({
+            "compte": compte, "fiche": fiche,
+            "concordent": bool(fiche) and noms_concordent(compte, fiche),
+        })
+    return render(request, "accounts/comptes_a_valider.html", {"lignes": lignes})
 
 
-@login_required
-def ma_fiche(request):
-    if not request.user.est_stagiaire:
-        return redirect("accueil")
-    fiche = getattr(request.user, "fiche_stagiaire", None)
-    return render(request, "accounts/ma_fiche.html", {"fiche": fiche})
+@ecriture_requise
+@require_POST
+def valider_compte(request, pk):
+    compte = get_object_or_404(Utilisateur, pk=pk, en_attente=True)
+    with transaction.atomic():
+        fiche = getattr(compte, "fiche_personnel", None)
+        compte.en_attente = False
+        compte.is_active = True
+        if fiche:
+            compte.nom, compte.prenom = fiche.nom, fiche.prenom     # le nom de la fiche fait foi
+            fiche.statut = Statut.ACTIF
+            fiche.save()
+        compte.save(update_fields=["en_attente", "is_active", "nom", "prenom"])
+
+    enregistrer_action(
+        AuditLog.Action.MODIFICATION, request.user, compte, request=request,
+        description=f"Compte validé : {compte.prenom} {compte.nom} ({compte.matricule})",
+    )
+    if notifier_validation(request, compte):
+        messages.success(
+            request,
+            f"Le compte de {compte.prenom} {compte.nom} est validé ; son matricule "
+            f"({compte.matricule}) lui a été envoyé par e-mail.",
+        )
+    else:
+        messages.warning(
+            request,
+            f"Le compte de {compte.prenom} {compte.nom} est validé, mais l'e-mail n'a pas pu être "
+            f"envoyé. Communiquez-lui son matricule de connexion : {compte.matricule}.",
+        )
+    return redirect("comptes_a_valider")
+
+
+@ecriture_requise
+@require_POST
+def refuser_compte(request, pk):
+    compte = get_object_or_404(Utilisateur, pk=pk, en_attente=True)
+    detail = f"{compte.prenom} {compte.nom} ({compte.matricule}, {compte.email})"
+    compte.delete()          # la fiche du personnel est conservée : seule la demande disparaît
+    enregistrer_action(
+        AuditLog.Action.DESACTIVATION, request.user, request=request,
+        description=f"Demande de compte refusée : {detail}",
+    )
+    messages.info(request, f"La demande de {detail} a été refusée ; la fiche est conservée.")
+    return redirect("comptes_a_valider")

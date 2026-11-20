@@ -1,6 +1,7 @@
 from django import forms
 from django.utils import timezone
 
+from apps.accounts.permissions import services_agents, services_stagiaires
 from apps.organisation.models import Service
 
 from .models import AgentExterne, PersonnelPermanent, Stagiaire
@@ -22,12 +23,15 @@ class AgentExterneForm(forms.ModelForm):
             "societe": "Facultatif, pour les prestataires.",
         }
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, utilisateur=None, **kwargs):
         super().__init__(*args, **kwargs)
-        # Seuls les services qui acceptent des journaliers sont proposés
-        self.fields["service"].queryset = Service.objects.filter(
-            accepte_journaliers=True, actif=True
-        ).order_by("nom")
+
+        # Seuls les services qui acceptent des journaliers, et que l'utilisateur peut gérer
+        if utilisateur is not None:
+            services = services_agents(utilisateur)
+        else:
+            services = Service.objects.filter(accepte_journaliers=True, actif=True)
+        self.fields["service"].queryset = services.order_by("nom")
         self.fields["service"].label = "Service d'affectation"
 
         if self.instance.pk:
@@ -35,14 +39,21 @@ class AgentExterneForm(forms.ModelForm):
             self.fields["type_agent"].disabled = True
             if self.instance.type_agent == AgentExterne.TypeAgent.JOURNALIER:
                 self.fields["date_debut"].disabled = True
+        elif utilisateur is not None and not utilisateur.peut_modifier:
+            # Un responsable crée des journaliers ; les prestataires sont réservés au RH et à l'Administrateur
+            self.fields["type_agent"].choices = [
+                (AgentExterne.TypeAgent.JOURNALIER, "Journalier")
+            ]
+
 
 class PersonnelPermanentForm(forms.ModelForm):
     class Meta:
         model = PersonnelPermanent
-        fields = ["nom", "prenom", "matricule", "fonction", "service"]
+        fields = ["nom", "prenom", "matricule", "email", "fonction", "service"]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["email"].required = True
         self.fields["service"].queryset = Service.objects.filter(actif=True).order_by("nom")
         self.fields["service"].label = "Service d'affectation"
 
@@ -58,9 +69,13 @@ class StagiaireForm(forms.ModelForm):
         model = Stagiaire
         fields = ["nom", "prenom", "email", "etablissement", "service", "duree_mois", "date_debut"]
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, utilisateur=None, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["service"].queryset = Service.objects.filter(actif=True).order_by("nom")
+        if utilisateur is not None:
+            services = services_stagiaires(utilisateur)
+        else:
+            services = Service.objects.filter(actif=True)
+        self.fields["service"].queryset = services.order_by("nom")
         self.fields["service"].label = "Service d'affectation"
         if self.instance.pk:
             # Après la création, on prolonge un stage avec « Renouveler »

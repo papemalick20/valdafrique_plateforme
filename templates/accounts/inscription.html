@@ -1,12 +1,20 @@
-{% extends "base_auth.html" %}{% load crispy_forms_tags %}
+{% extends "base_auth.html" %}{% load crispy_forms_filters %}
 {% block titre %}Créer mon compte{% endblock %}
+{% block classe_carte %}auth-card-wide{% endblock %}
 {% block contenu %}
-<h1 class="h3 fw-bold mb-1">Créer mon compte stagiaire</h1>
-<p class="text-muted small mb-4">Renseignez les informations de votre stage : votre fiche est créée en même temps que votre compte. Un lien d'activation sera envoyé à votre adresse e-mail.</p>
+<h1 class="h3 fw-bold mb-1">Créer mon compte</h1>
+<p class="text-muted small mb-4">Réservé au personnel de Valdafrique dont la fiche a été enregistrée par l'administration. Après validation de votre demande, votre matricule de connexion vous sera envoyé par e-mail.</p>
+
 <form method="post" novalidate>{% csrf_token %}
-  {{ form|crispy }}
-  <button class="btn btn-primary w-100 py-2" type="submit">Créer mon compte</button>
+  {% if form.non_field_errors %}
+    <div class="alert alert-danger">{% for erreur in form.non_field_errors %}{{ erreur }}<br>{% endfor %}</div>
+  {% endif %}
+  <div class="form-2col" style="--lignes: 3">
+    {% for champ in form %}{{ champ|as_crispy_field }}{% endfor %}
+  </div>
+  <button class="btn btn-primary w-100 py-2 mt-2" type="submit">Envoyer ma demande</button>
 </form>
+
 <hr class="my-4">
 <p class="small mb-0"><a href="{% url 'connexion' %}"><i class="bi bi-arrow-left"></i> Retour à la connexion</a></p>
 {% endblock %}

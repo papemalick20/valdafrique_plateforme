@@ -4,7 +4,7 @@
 {% block contenu %}
 <div class="card"><div class="card-body p-4">
   {% if not object %}
-  <div class="alert alert-info"><i class="bi bi-info-circle me-2"></i>Un <strong>journalier</strong> reçoit automatiquement un premier contrat de 4 jours à partir de la date de début. Seuls la Production, le Magasin et le Laboratoire peuvent accueillir des journaliers.</div>
+  <div class="alert alert-info"><i class="bi bi-info-circle me-2"></i>Seul <strong>la</strong> Production, le Magasin, le Laboratoire et la Maintenance peuvent accueillir des journaliers..</div>
   {% endif %}
   <form method="post" novalidate>{% csrf_token %}
     {% if form.non_field_errors %}

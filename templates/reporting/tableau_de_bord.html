@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block titre %}Tableau de bord{% endblock %}
+{% block titre_page %}Tableau de bord{% endblock %}
+{% block sous_titre %}<p class="sous-titre">Situation au {% now "d/m/Y" %}</p>{% endblock %}
+{% block actions %}<a class="btn btn-outline-primary" href="{% url 'reporting:rapport' %}"><i class="bi bi-bar-chart-line"></i> Rapports et filtres</a>{% endblock %}
+
+{% block contenu %}
+{% if nb_comptes_en_attente %}
+<div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2">
+  <span><i class="bi bi-person-plus me-2"></i><strong>{{ nb_comptes_en_attente }}</strong> demande{{ nb_comptes_en_attente|pluralize }} de compte en attente de validation.</span>
+  <a class="btn btn-sm btn-warning" href="{% url 'comptes_a_valider' %}">Examiner</a>
+</div>
+{% endif %}
+<div class="row g-3 mb-3">
+  <div class="col-sm-6 col-xl-3"><div class="card stat-card"><div class="stat-icon"><i class="bi bi-people"></i></div>
+    <div><div class="stat-value">{{ kpi.effectif_total }}</div><div class="stat-label">Effectif total actif</div></div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="card stat-card"><div class="stat-icon"><i class="bi bi-person-check"></i></div>
+    <div><div class="stat-value">{{ kpi.journaliers_en_cours }}</div><div class="stat-label">Journaliers en cours</div></div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="card stat-card"><div class="stat-icon"><i class="bi bi-hourglass-split"></i></div>
+    <div><div class="stat-value">{{ kpi.expirent_bientot }}</div><div class="stat-label">Contrats qui expirent bientôt</div></div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="card stat-card"><div class="stat-icon"><i class="bi bi-clock-history"></i></div>
+    <div><div class="stat-value">{{ kpi.heures_sup_mois|floatformat:"-2" }}</div><div class="stat-label">Heures sup. ce mois</div></div></div></div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-5"><div class="card h-100"><div class="card-header">Répartition par type</div>
+    <div class="card-body"><div style="height:320px"><canvas id="graphiqueTypes"></canvas></div></div></div></div>
+  <div class="col-lg-7"><div class="card h-100"><div class="card-header">Effectif par service</div>
+    <div class="card-body"><div style="height:320px"><canvas id="graphiqueServices"></canvas></div></div></div></div>
+</div>
+
+<div class="card">
+  <div class="card-header d-flex justify-content-between"><span>Contrats à renouveler (aujourd'hui ou demain)</span><span class="badge-statut badge-avenir">{{ kpi.expirent_bientot }}</span></div>
+  <div class="table-responsive">
+    <table class="table table-modern">
+      <thead><tr><th>Agent</th><th>Service</th><th>Début</th><th>Fin</th><th></th></tr></thead>
+      <tbody>
+      {% for c in a_renouveler %}
+        <tr>
+          <td class="fw-semibold">{{ c.agent.nom|upper }} {{ c.agent.prenom }}</td>
+          <td>{{ c.agent.service }}</td>
+          <td>{{ c.date_debut|date:"d/m/Y" }}</td>
+          <td>{{ c.date_fin|date:"d/m/Y" }}</td>
+          <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{% url 'personnel:agent_detail' c.agent.pk %}">Ouvrir</a></td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5" class="text-center text-muted py-4">Aucun contrat à renouveler pour le moment.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{{ graphiques|json_script:"donnees-graphiques" }}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+  const donnees = JSON.parse(document.getElementById("donnees-graphiques").textContent);
+  const palette = ["#1f6f4a", "#2f8f63", "#6fcf97", "#b45309", "#546e7a"];
+
+  new Chart(document.getElementById("graphiqueTypes"), {
+    type: "doughnut",
+    data: { labels: donnees.types.labels, datasets: [{ data: donnees.types.valeurs, backgroundColor: palette }] },
+    options: { maintainAspectRatio: false, cutout: "62%", plugins: { legend: { position: "bottom" } } }
+  });
+
+  new Chart(document.getElementById("graphiqueServices"), {
+    type: "bar",
+    data: { labels: donnees.services.labels,
+            datasets: [{ label: "Effectif", data: donnees.services.valeurs, backgroundColor: "#1f6f4a", borderRadius: 6 }] },
+    options: { indexAxis: "y", maintainAspectRatio: false,
+               plugins: { legend: { display: false } },
+               scales: { x: { beginAtZero: true, ticks: { precision: 0 } } } }
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,31 @@
+<div class="modal fade" id="modalPointage" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog"><div class="modal-content">
+    <form method="post" action="">{% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <div class="modal-header"><h5 class="modal-title">Jours effectués et heures supplémentaires</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <p class="small text-muted mb-1"><strong data-agent></strong></p>
+        <p class="small text-muted">Contrat du <span data-periode></span></p>
+        <label class="form-label" for="champ-jours">Jours effectués</label>
+        <input class="form-control mb-3" type="number" name="nb_jours_effectues" id="champ-jours" min="0" required>
+        <label class="form-label" for="champ-heures">Heures supplémentaires</label>
+        <input class="form-control" type="number" name="nb_heures_sup" id="champ-heures" min="0" step="0.25" required>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annuler</button><button type="submit" class="btn btn-primary">Enregistrer</button></div>
+    </form>
+  </div></div>
+</div>
+<script>
+  (function () {
+    const fenetre = document.getElementById("modalPointage");
+    fenetre.addEventListener("show.bs.modal", function (e) {
+      const b = e.relatedTarget, f = fenetre.querySelector("form");
+      f.action = b.dataset.action;
+      f.querySelector("[name=nb_jours_effectues]").value = b.dataset.jours;
+      f.querySelector("[name=nb_jours_effectues]").max = b.dataset.max;
+      f.querySelector("[name=nb_heures_sup]").value = b.dataset.heures;
+      fenetre.querySelector("[data-periode]").textContent = b.dataset.periode;
+      fenetre.querySelector("[data-agent]").textContent = b.dataset.agent || "";
+    });
+  })();
+</script>

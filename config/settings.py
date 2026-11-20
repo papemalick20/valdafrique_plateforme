@@ -77,6 +77,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "apps.accounts.context_processors.comptes_en_attente",
             ],
         },
     },
@@ -97,6 +98,8 @@ DATABASES = {
         "PORT": env("DB_PORT", default="5432"),
     }
 }
+
+DATABASE_ROUTERS = ["apps.synchro.routers.SourceReadOnlyRouter"]
 
 # Base source de Valdafrique (lecture seule), ajoutée seulement si elle est renseignée
 if env("SOURCE_DB_NAME", default=""):

@@ -1,0 +1,61 @@
+{% extends "base.html" %}{% load crispy_forms_filters grille l10n %}
+{% block titre %}Contrats journaliers{% endblock %}
+{% block titre_page %}Contrats journaliers{% endblock %}
+{% block sous_titre %}<p class="sous-titre">{{ page_obj.paginator.count }} contrat{{ page_obj.paginator.count|pluralize }}</p>{% endblock %}
+
+{% block contenu %}
+<div class="card mb-3"><div class="card-body pb-1">
+  <form method="get" class="row g-3 align-items-end" data-no-lock>
+    {% include "partials/filtre_caches.html" %}
+    <div class="col-md-3">{{ filter.form.q|as_crispy_field }}</div>
+    <div class="col-md-2">{{ filter.form.service|as_crispy_field }}</div>
+    <div class="col-md-2">{{ filter.form.situation|as_crispy_field }}</div>
+    <div class="col-md-2">{{ filter.form.du|as_crispy_field }}</div>
+    <div class="col-md-2">{{ filter.form.au|as_crispy_field }}</div>
+    <div class="col-md-1 mb-3 d-flex gap-1">
+      <button class="btn btn-primary flex-fill" type="submit" title="Filtrer"><i class="bi bi-search"></i></button>
+      <a class="btn btn-outline-secondary flex-fill" href="{% url 'contrats:liste' %}" title="Réinitialiser"><i class="bi bi-x-lg"></i></a>
+    </div>
+    {% if ids_services %}<div class="col-12">{{ filter.form.mes_services|as_crispy_field }}</div>{% endif %}
+  </form>
+</div></div>
+
+{% include "partials/taille_page.html" %}
+<div class="card"><div class="table-responsive">
+  <table class="table table-modern">
+    <thead><tr>
+      {% en_tete_tri "Agent" "agent" %}{% en_tete_tri "Service" "service" %}{% en_tete_tri "Début" "debut" %}{% en_tete_tri "Fin" "fin" %}
+      {% en_tete_tri "Jours" "jours" %}{% en_tete_tri "H. sup" "heures" %}<th>Situation</th><th></th>
+    </tr></thead>
+    <tbody>
+    {% for c in object_list %}
+      <tr>
+        <td><a class="fw-semibold text-decoration-none" href="{% url 'personnel:agent_detail' c.agent.pk %}">{{ c.agent.nom|upper }} {{ c.agent.prenom }}</a></td>
+        <td>{{ c.agent.service }}</td>
+        <td>{{ c.date_debut|date:"d/m/Y" }}</td>
+        <td>{{ c.date_fin|date:"d/m/Y" }}</td>
+        <td>{{ c.nb_jours_effectues }}/{{ c.duree_jours }}</td>
+        <td>{{ c.nb_heures_sup|floatformat:"-2" }}</td>
+        <td><span class="badge-statut {% if c.statut == 'En cours' %}badge-encours{% elif c.statut == 'Expiré' %}badge-expire{% else %}badge-avenir{% endif %}">{{ c.statut }}</span></td>
+        <td class="text-end">
+          {% if user.peut_modifier or c.agent.service_id in ids_services %}
+          <button class="btn btn-sm btn-outline-primary" type="button" data-bs-toggle="modal" data-bs-target="#modalPointage"
+                  data-action="{% url 'contrats:pointage' c.pk %}" data-jours="{{ c.nb_jours_effectues }}"
+                  data-heures="{{ c.nb_heures_sup|unlocalize }}" data-max="{{ c.duree_jours }}"
+                  data-agent="{{ c.agent.nom_complet }}"
+                  data-periode="{{ c.date_debut|date:'d/m/Y' }} → {{ c.date_fin|date:'d/m/Y' }}">
+            <i class="bi bi-pencil-square"></i> Saisir
+          </button>
+          {% endif %}
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="8" class="text-center text-muted py-5">Aucun contrat ne correspond à votre recherche.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div></div>
+{% include "partials/pagination.html" %}
+
+{% if user.peut_modifier or ids_services %}{% include "contrats/_pointage.html" %}{% endif %}
+{% endblock %}

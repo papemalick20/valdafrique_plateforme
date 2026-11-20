@@ -6,9 +6,9 @@ from .models import AgentExterne, PersonnelPermanent,RenouvellementStage, Stagia
 
 @admin.register(PersonnelPermanent)
 class PersonnelPermanentAdmin(SimpleHistoryAdmin):
-    list_display = ("nom", "prenom", "matricule", "fonction", "service", "statut")
+    list_display = ("nom", "prenom", "matricule", "email", "fonction", "service", "statut")
     list_filter = ("service", "statut")
-    search_fields = ("nom", "prenom", "matricule")
+    search_fields = ("nom", "prenom", "matricule","email")
 
 
 @admin.register(AgentExterne)
@@ -16,6 +16,7 @@ class AgentExterneAdmin(SimpleHistoryAdmin):
     list_display = ("nom", "prenom", "numero_piece", "type_agent", "service", "statut")
     list_filter = ("type_agent", "service", "statut")
     search_fields = ("nom", "prenom", "numero_piece")
+    readonly_fields = ("cree_par",)
 
 class RenouvellementStageInline(admin.TabularInline):
     model = RenouvellementStage
@@ -32,5 +33,5 @@ class StagiaireAdmin(SimpleHistoryAdmin):
                     "duree_mois", "date_debut", "date_fin", "situation")
     list_filter = ("service", "duree_mois", "statut")
     search_fields = ("nom", "prenom", "email", "etablissement")
-    readonly_fields = ("date_fin", "nb_renouvellements")
+    readonly_fields = ("date_fin", "nb_renouvellements", "cree_par")
     inlines = [RenouvellementStageInline]
