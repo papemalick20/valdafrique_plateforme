@@ -11,6 +11,8 @@ from apps.audit.services import enregistrer_action
 from apps.personnel.models import PersonnelPermanent, Statut
 
 from .models import Utilisateur
+import secrets
+from django.utils import timezone
 
 
 def _normaliser(texte):
@@ -84,3 +86,62 @@ def notifier_validation(request, utilisateur):
         fail_silently=True,
     )
     return bool(envoyes)
+
+ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789"   # sans caractères ambigus
+
+
+def mot_de_passe_temporaire(longueur=10):
+    return "".join(secrets.choice(ALPHABET) for _ in range(longueur))
+
+
+def trouver_compte(identifiant):
+    identifiant = (identifiant or "").strip()
+    if not identifiant:
+        return None
+    champ = "email__iexact" if "@" in identifiant else "matricule__iexact"
+    return Utilisateur.objects.filter(**{champ: identifiant}).first()
+
+
+def demander_reinitialisation(identifiant):
+    """Enregistre la demande si le compte est actif. Ne révèle jamais si le compte existe."""
+    compte = trouver_compte(identifiant)
+    if compte and compte.is_active and not compte.en_attente:
+        compte.reinitialisation_demandee = timezone.now()
+        compte.save(update_fields=["reinitialisation_demandee"])
+
+
+def reinitialiser(request, compte, acteur):
+    """Génère un mot de passe temporaire. Retourne (mot de passe, e-mail envoyé ?)."""
+    mot_de_passe = mot_de_passe_temporaire()
+    compte.set_password(mot_de_passe)
+    compte.doit_changer_mot_de_passe = True
+    compte.reinitialisation_demandee = None
+    compte.save(update_fields=["password", "doit_changer_mot_de_passe", "reinitialisation_demandee"])
+
+    # Débloque le compte s'il a été verrouillé après plusieurs échecs de connexion
+    try:
+        from axes.utils import reset
+        reset(username=compte.email)
+        if compte.matricule:
+            reset(username=compte.matricule)
+    except Exception:
+        pass
+
+    enregistrer_action(
+        AuditLog.Action.MODIFICATION, acteur, compte, request=request,
+        description=f"Mot de passe réinitialisé : {compte.prenom} {compte.nom} ({compte.matricule})",
+    )
+    envoyes = send_mail(
+        subject="Réinitialisation de votre mot de passe – Valdafrique",
+        message=(
+            f"Bonjour {compte.prenom},\n\n"
+            f"Votre mot de passe temporaire : {mot_de_passe}\n"
+            f"Identifiant de connexion : {compte.matricule or compte.email}\n\n"
+            "Vous devrez le remplacer par un mot de passe personnel dès votre prochaine connexion :\n"
+            f"{request.build_absolute_uri(reverse('connexion'))}\n"
+        ),
+        from_email=settings.DEFAULT_FROM_EMAIL,
+        recipient_list=[compte.email],
+        fail_silently=True,
+    )
+    return mot_de_passe, bool(envoyes)

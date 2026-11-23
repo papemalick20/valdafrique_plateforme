@@ -36,6 +36,11 @@ class Utilisateur(AbstractBaseUser, PermissionsMixin):
         "en attente de validation", default=False,
         help_text="Demande de compte à valider par l'Administrateur ou le RH.",
     )
+
+    doit_changer_mot_de_passe = models.BooleanField("doit changer son mot de passe", default=False)
+    reinitialisation_demandee = models.DateTimeField(
+        "réinitialisation demandée le", null=True, blank=True
+    )
     date_creation = models.DateTimeField("date de création", default=timezone.now)
 
     objects = UtilisateurManager()

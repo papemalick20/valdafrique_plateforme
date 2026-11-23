@@ -1,10 +1,14 @@
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.views import LoginView
+from django.contrib.auth.views import LoginView, PasswordChangeView
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
+
+from django.urls import reverse_lazy
+from .forms import ConnexionForm, InscriptionForm, MotDePasseOublieForm
+from .permissions import ecriture_requise, peut_reinitialiser
 
 from apps.audit.models import AuditLog
 from apps.audit.services import enregistrer_action
@@ -13,7 +17,10 @@ from apps.personnel.models import Statut
 from .forms import ConnexionForm, InscriptionForm
 from .models import Utilisateur
 from .permissions import ecriture_requise
-from .services import creer_compte, noms_concordent, notifier_validation
+from .services import (
+    creer_compte, demander_reinitialisation, noms_concordent, notifier_validation,
+    reinitialiser, trouver_compte,
+)
 
 
 class ConnexionView(LoginView):
@@ -111,3 +118,76 @@ def refuser_compte(request, pk):
     )
     messages.info(request, f"La demande de {detail} a été refusée ; la fiche est conservée.")
     return redirect("comptes_a_valider")
+
+# ---------- Mot de passe oublié ----------
+
+def mot_de_passe_oublie(request):
+    if request.user.is_authenticated:
+        return redirect("accueil")
+    form = MotDePasseOublieForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        demander_reinitialisation(form.cleaned_data["identifiant"])
+        return redirect("mot_de_passe_oublie_envoye")     # même réponse dans tous les cas
+    return render(request, "accounts/mot_de_passe_oublie.html", {"form": form})
+
+
+def mot_de_passe_oublie_envoye(request):
+    return render(request, "accounts/mot_de_passe_oublie_envoye.html")
+
+
+class ChangerMotDePasseView(PasswordChangeView):
+    template_name = "accounts/changer_mot_de_passe.html"
+    success_url = reverse_lazy("accueil")
+
+    def form_valid(self, form):
+        reponse = super().form_valid(form)
+        utilisateur = self.request.user
+        if utilisateur.doit_changer_mot_de_passe:
+            utilisateur.doit_changer_mot_de_passe = False
+            utilisateur.save(update_fields=["doit_changer_mot_de_passe"])
+        enregistrer_action(
+            AuditLog.Action.MODIFICATION, utilisateur, utilisateur, request=self.request,
+            description="Mot de passe changé par l'utilisateur",
+        )
+        messages.success(self.request, "Votre mot de passe a été modifié.")
+        return reponse
+
+
+# ---------- Réinitialisation par l'Administrateur ou le RH ----------
+
+@ecriture_requise
+def reinitialisations(request):
+    demandes = Utilisateur.objects.filter(
+        reinitialisation_demandee__isnull=False, is_active=True
+    ).order_by("reinitialisation_demandee")
+    lignes = [{"compte": c, "autorise": peut_reinitialiser(request.user, c)} for c in demandes]
+    return render(request, "accounts/reinitialisations.html", {"lignes": lignes})
+
+
+@ecriture_requise
+@require_POST
+def reinitialiser_compte(request, pk=None):
+    if pk is None:      # saisie directe d'un matricule ou d'un e-mail
+        compte = trouver_compte(request.POST.get("identifiant"))
+        if compte is None or not compte.is_active or compte.en_attente:
+            messages.error(request, "Aucun compte actif ne correspond à cet identifiant.")
+            return redirect("reinitialisations")
+    else:
+        compte = get_object_or_404(Utilisateur, pk=pk, is_active=True)
+
+    if compte.pk == request.user.pk:
+        messages.error(request, "Pour votre propre compte, utilisez « Changer mon mot de passe ».")
+        return redirect("reinitialisations")
+    if not peut_reinitialiser(request.user, compte):
+        raise PermissionDenied
+
+    mot_de_passe, envoye = reinitialiser(request, compte, request.user)
+    suite = ("Un e-mail lui a aussi été envoyé." if envoye
+             else "Aucun e-mail n'a pu être envoyé : communiquez-le lui directement.")
+    messages.warning(
+        request,
+        f"Mot de passe temporaire de {compte.prenom} {compte.nom} ({compte.matricule or compte.email}) : "
+        f"{mot_de_passe}. Il ne sera plus affiché ; la personne devra le changer à sa prochaine "
+        f"connexion. {suite}",
+    )
+    return redirect("reinitialisations")

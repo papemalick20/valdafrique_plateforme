@@ -18,6 +18,9 @@
       {% if user.est_administrateur %}
         <li><a class="dropdown-item" href="{% url 'admin:index' %}"><i class="bi bi-gear me-2"></i>Administration</a></li>
       {% endif %}
+
+      <li><a class="dropdown-item" href="{% url 'changer_mot_de_passe' %}"><i class="bi bi-key me-2"></i>Changer mon mot de passe</a></li>
+      
       <li><hr class="dropdown-divider"></li>
       <li>
         <form method="post" action="{% url 'deconnexion' %}">{% csrf_token %}

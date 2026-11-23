@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block titre %}Mots de passe oubliés{% endblock %}
+{% block titre_page %}Mots de passe oubliés{% endblock %}
+{% block sous_titre %}<p class="sous-titre">{{ lignes|length }} demande{{ lignes|length|pluralize }} en attente</p>{% endblock %}
+{% block contenu %}
+<div class="card mb-3"><div class="card-body">
+  <h2 class="h6">Réinitialiser directement</h2>
+  <form method="post" action="{% url 'reinitialiser_direct' %}" class="row g-2 align-items-end">{% csrf_token %}
+    <div class="col-md-5"><input class="form-control" name="identifiant" placeholder="Matricule ou adresse e-mail" required></div>
+    <div class="col-md-3"><button class="btn btn-primary" type="submit" data-confirm="Générer un mot de passe temporaire pour ce compte ?"><i class="bi bi-key"></i> Réinitialiser</button></div>
+  </form>
+</div></div>
+
+<div class="card"><div class="table-responsive">
+  <table class="table table-modern">
+    <thead><tr><th>Personne</th><th>Matricule</th><th>E-mail</th><th>Rôle</th><th>Demandé le</th><th></th></tr></thead>
+    <tbody>
+    {% for l in lignes %}
+      <tr>
+        <td class="fw-semibold">{{ l.compte.nom|upper }} {{ l.compte.prenom }}</td>
+        <td>{{ l.compte.matricule|default:"—" }}</td>
+        <td>{{ l.compte.email }}</td>
+        <td>{{ l.compte.get_role_display }}</td>
+        <td>{{ l.compte.reinitialisation_demandee|date:"d/m/Y H:i" }}</td>
+        <td class="text-end">
+          {% if l.autorise %}
+          <form method="post" action="{% url 'reinitialiser_compte' l.compte.pk %}">{% csrf_token %}
+            <button class="btn btn-sm btn-primary" type="submit" data-confirm="Générer un mot de passe temporaire pour {{ l.compte.prenom }} {{ l.compte.nom }} ?"><i class="bi bi-key"></i> Réinitialiser</button>
+          </form>
+          {% else %}<span class="small text-muted">Réservé à l'Administrateur</span>{% endif %}
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="6" class="text-center text-muted py-5">Aucune demande en attente.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div></div>
+{% endblock %}

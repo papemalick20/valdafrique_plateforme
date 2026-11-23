@@ -45,6 +45,11 @@
         <i class="bi bi-person-check"></i> Comptes à valider
         {% if nb_comptes_en_attente %}<span class="badge-soon" style="background:#f59e0b;color:#1e2a24">{{ nb_comptes_en_attente }}</span>{% endif %}
         </a>
+
+        <a class="nav-link {% if vue == 'reinitialisations' %}active{% endif %}" href="{% url 'reinitialisations' %}">
+          <i class="bi bi-key"></i> Mots de passe oubliés
+          {% if nb_reinitialisations %}<span class="badge-soon" style="background:#f59e0b;color:#1e2a24">{{ nb_reinitialisations }}</span>{% endif %}
+        </a>
       {% endif %}
       {% if user.est_administrateur %}
         <p class="nav-section">Administration</p>

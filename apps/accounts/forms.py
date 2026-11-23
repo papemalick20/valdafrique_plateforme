@@ -72,3 +72,6 @@ class InscriptionForm(forms.Form):
                 raise ValidationError("Les deux mots de passe ne sont pas identiques.")
             password_validation.validate_password(mdp1)
         return donnees
+        
+class MotDePasseOublieForm(forms.Form):
+    identifiant = forms.CharField(label="Matricule ou adresse e-mail")

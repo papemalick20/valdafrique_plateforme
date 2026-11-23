@@ -112,3 +112,11 @@ class AdministrateurMixin(LoginRequiredMixin, UserPassesTestMixin):
 
     def test_func(self):
         return self.request.user.est_administrateur
+
+def peut_reinitialiser(acteur, cible):
+    """L'Administrateur réinitialise tous les comptes ; le RH, seulement Consultation et Responsable."""
+    if acteur.est_administrateur:
+        return True
+    if acteur.role == acteur.Role.AGENT_RH:
+        return cible.role in (acteur.Role.CONSULTATION, acteur.Role.RESPONSABLE)
+    return False
