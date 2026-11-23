@@ -26,12 +26,13 @@ class AgentExterneForm(forms.ModelForm):
     def __init__(self, *args, utilisateur=None, **kwargs):
         super().__init__(*args, **kwargs)
 
-        # Seuls les services qui acceptent des journaliers, et que l'utilisateur peut gérer
+    # Seuls les services qui acceptent des journaliers, et que l'utilisateur peut gérer
         if utilisateur is not None:
             services = services_agents(utilisateur)
         else:
             services = Service.objects.filter(accepte_journaliers=True, actif=True)
-        self.fields["service"].queryset = services.order_by("nom")
+        services = services.order_by("nom")
+        self.fields["service"].queryset = services
         self.fields["service"].label = "Service d'affectation"
 
         if self.instance.pk:
@@ -44,6 +45,14 @@ class AgentExterneForm(forms.ModelForm):
             self.fields["type_agent"].choices = [
                 (AgentExterne.TypeAgent.JOURNALIER, "Journalier")
             ]
+            # Son propre service est affiché d'office
+            propres = list(services)
+            if propres:
+                self.fields["service"].empty_label = None
+                self.fields["service"].initial = propres[0].pk
+                if len(propres) == 1:
+                    self.fields["service"].disabled = True
+                    self.fields["service"].help_text = "Votre service."
 
 
 class PersonnelPermanentForm(forms.ModelForm):
