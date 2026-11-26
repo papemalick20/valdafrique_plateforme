@@ -81,10 +81,8 @@ class Utilisateur(AbstractBaseUser, PermissionsMixin):
 
     @property
     def peut_modifier(self):
-        """Droit de créer et modifier (Administrateur, Agent RH, ou responsable de service)."""
-        # 1. Si c'est un Admin ou un Agent RH, c'est oui
-        if self.role in (self.Role.ADMINISTRATEUR, self.Role.AGENT_RH):
-            return True
+        """Droit de créer et modifier : Administrateur et Agent RH uniquement."""
+        return self.role in (self.Role.ADMINISTRATEUR, self.Role.AGENT_RH)
         
         # 2. Sinon, on vérifie directement s'il gère des services (SANS appeler services_stagiaires)
         from .permissions import services_geres

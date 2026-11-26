@@ -40,16 +40,17 @@ class AgentExterneForm(forms.ModelForm):
             self.fields["type_agent"].disabled = True
             if self.instance.type_agent == AgentExterne.TypeAgent.JOURNALIER:
                 self.fields["date_debut"].disabled = True
+
         elif utilisateur is not None and not utilisateur.peut_modifier:
             # Un responsable crée des journaliers ; les prestataires sont réservés au RH et à l'Administrateur
             self.fields["type_agent"].choices = [
                 (AgentExterne.TypeAgent.JOURNALIER, "Journalier")
             ]
-            # Son propre service est affiché d'office
+        # Son propre service est affiché d'office
             propres = list(services)
             if propres:
                 self.fields["service"].empty_label = None
-                self.fields["service"].initial = propres[0].pk
+                self.initial["service"] = propres[0].pk          # et non self.fields[...].initial
                 if len(propres) == 1:
                     self.fields["service"].disabled = True
                     self.fields["service"].help_text = "Votre service."

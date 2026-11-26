@@ -7,12 +7,16 @@ from django.views.decorators.http import require_POST
 from django.views.generic import CreateView, DetailView, UpdateView
 from django_filters.views import FilterView
 
+from .mixins import (
+    AgentFormMixin, AgentGestionMixin, GrilleMixin, StagiaireFormMixin, StagiaireGestionMixin,
+)
 from apps.accounts.models import Utilisateur
 from apps.accounts.permissions import (
     EcritureMixin, LectureMixin, PersonnelPermanentAccesMixin, agents_visibles,
     ecriture_requise, peut_gerer_agent, peut_gerer_stagiaire, services_agents,
     services_geres, services_stagiaires, stagiaires_visibles,
 )
+
 from apps.audit.models import AuditLog
 from apps.audit.services import enregistrer_action
 from apps.contrats.models import ContratJournalier
@@ -73,7 +77,7 @@ class AgentDetailView(LectureMixin, DetailView):
         return contexte
 
 
-class AgentCreationView(EcritureMixin, CreateView):
+class AgentCreationView(AgentGestionMixin, AgentFormMixin, CreateView):
     model = AgentExterne
     form_class = AgentExterneForm
     template_name = "personnel/agent_form.html"
@@ -95,7 +99,7 @@ class AgentCreationView(EcritureMixin, CreateView):
         return redirect("personnel:agent_detail", pk=agent.pk)
 
 
-class AgentModificationView(EcritureMixin, UpdateView):
+class AgentModificationView(AgentGestionMixin, AgentFormMixin, UpdateView):
     model = AgentExterne
     form_class = AgentExterneForm
     template_name = "personnel/agent_form.html"
@@ -377,39 +381,26 @@ class StagiaireDetailView(LectureMixin, DetailView):
         return contexte
 
 
-class StagiaireCreationView(EcritureMixin, FormulaireMixin, CreateView):
+class StagiaireCreationView(StagiaireGestionMixin, StagiaireFormMixin, FormulaireMixin, CreateView):
     model = Stagiaire
     form_class = StagiaireForm
     titre_creation = "Nouveau stagiaire"
-    aide = ("La date de fin est calculée automatiquement (début + durée). "
-            "Le stagiaire pourra créer son compte avec cette même adresse e-mail.")
+    aide = "La date de fin est calculée automatiquement (début + durée)."
     lignes = 4
     nom_liste, nom_detail = "stagiaire_liste", "stagiaire_detail"
     action = AuditLog.Action.CREATION
-    message = "La fiche a été créée."
-
-    def test_func(self):
-        # Utilise exactement la même règle que le template
-        return super().test_func() or self.request.user.peut_ajouter_stagiaires
+    message = "Le stagiaire a été enregistré."
 
     def form_valid(self, form):
         form.instance.cree_par = self.request.user
         return super().form_valid(form)
 
-class StagiaireModificationView(EcritureMixin, FormulaireMixin, UpdateView):
+
+class StagiaireModificationView(StagiaireGestionMixin, StagiaireFormMixin, FormulaireMixin, UpdateView):
     model = Stagiaire
     form_class = StagiaireForm
     lignes = 4
     nom_liste, nom_detail = "stagiaire_liste", "stagiaire_detail"
-
-    def test_func(self):
-        super_test = super().test_func()
-        if super_test:
-            return True
-        
-        # Exemple de vérification si le stagiaire est dans les services gérés par l'utilisateur
-        stagiaire = self.get_object()
-        return stagiaire.service in services_stagiaires(self.request.user)
 
 @ecriture_requise
 @require_POST

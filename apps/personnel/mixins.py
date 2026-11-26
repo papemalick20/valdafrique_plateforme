@@ -1,4 +1,11 @@
-from apps.accounts.permissions import LectureMixin
+from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
+from django.shortcuts import get_object_or_404
+
+from apps.accounts.permissions import (
+    LectureMixin, peut_gerer_agent, peut_gerer_stagiaire, services_agents, services_stagiaires,
+)
+
+from .models import AgentExterne, Stagiaire
 
 
 class GrilleMixin(LectureMixin):
@@ -39,3 +46,42 @@ class GrilleMixin(LectureMixin):
         contexte["tailles"] = self.tailles
         contexte["taille"] = self.get_paginate_by(None)
         return contexte
+
+
+class StagiaireFormMixin:
+    """Transmet l'utilisateur au formulaire pour limiter le choix du service."""
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["utilisateur"] = self.request.user
+        return kwargs
+
+
+class AgentFormMixin(StagiaireFormMixin):
+    pass
+
+
+class StagiaireGestionMixin(LoginRequiredMixin, UserPassesTestMixin):
+    """Responsable du service concerné (ou Administrateur et Agent RH)."""
+
+    def test_func(self):
+        utilisateur = self.request.user
+        if not services_stagiaires(utilisateur).exists():
+            return False
+        pk = self.kwargs.get("pk")
+        if pk is None:                      # création
+            return True
+        return peut_gerer_stagiaire(utilisateur, get_object_or_404(Stagiaire, pk=pk))
+
+
+class AgentGestionMixin(LoginRequiredMixin, UserPassesTestMixin):
+    """Responsable du service concerné (ou Administrateur et Agent RH)."""
+
+    def test_func(self):
+        utilisateur = self.request.user
+        if not services_agents(utilisateur).exists():
+            return False
+        pk = self.kwargs.get("pk")
+        if pk is None:                      # création
+            return True
+        return peut_gerer_agent(utilisateur, get_object_or_404(AgentExterne, pk=pk))
