@@ -23,6 +23,13 @@ class PersonnelPermanentAccesMixin(LoginRequiredMixin, UserPassesTestMixin):
     def test_func(self):
         return self.request.user.role != self.request.user.Role.RESPONSABLE
 
+class AgentsAccesMixin(LoginRequiredMixin, UserPassesTestMixin):
+    """Journaliers, prestataires et contrats : fermés aux responsables dont aucun service
+    n'accueille de journaliers."""
+
+    def test_func(self):
+        return self.request.user.acces_agents
+
 
 def ecriture_requise(vue):
     """Même règle pour une vue-fonction."""

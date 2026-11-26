@@ -1,22 +1,22 @@
+from datetime import timedelta
+
 from django.contrib import messages
-from django.core.exceptions import ValidationError
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_POST
-from django.views.generic import CreateView, DetailView, UpdateView
+from django.views.generic import CreateView, DetailView, TemplateView, UpdateView
 from django_filters.views import FilterView
 
-from .mixins import (
-    AgentFormMixin, AgentGestionMixin, GrilleMixin, StagiaireFormMixin, StagiaireGestionMixin,
-)
 from apps.accounts.models import Utilisateur
 from apps.accounts.permissions import (
-    EcritureMixin, LectureMixin, PersonnelPermanentAccesMixin, agents_visibles,
-    ecriture_requise, peut_gerer_agent, peut_gerer_stagiaire, services_agents,
-    services_geres, services_stagiaires, stagiaires_visibles,
+    AgentsAccesMixin, EcritureMixin, LectureMixin, PersonnelPermanentAccesMixin,
+    agents_visibles, ecriture_requise, peut_gerer_agent, peut_gerer_stagiaire,
+    services_agents, services_geres, services_stagiaires, stagiaires_visibles,
 )
-
 from apps.audit.models import AuditLog
 from apps.audit.services import enregistrer_action
 from apps.contrats.models import ContratJournalier
@@ -24,20 +24,90 @@ from apps.contrats.services import creer_contrat, renouveler
 
 from .filters import AgentExterneFilter, PersonnelPermanentFilter, StagiaireFilter
 from .forms import AgentExterneForm, PersonnelPermanentForm, StagiaireForm
+from .mixins import (
+    AgentFormMixin, AgentGestionMixin, GrilleMixin, StagiaireFormMixin, StagiaireGestionMixin,
+)
 from .models import AgentExterne, PersonnelPermanent, Stagiaire, Statut
 from .services import renouveler_stage
-from .mixins import GrilleMixin
 
-from datetime import timedelta
 
-from django.utils import timezone
-from django.views.generic import TemplateView
+# =====================================================================
+# Éléments communs
+# =====================================================================
 
-class AgentListeView(LectureMixin, FilterView):
+class FormulaireMixin:
+    """Formulaire unique (création et modification) : titre, aide et bouton Annuler."""
+    template_name = "personnel/formulaire.html"
+    titre_creation = ""
+    aide = ""
+    lignes = 3
+    nom_liste = ""
+    nom_detail = ""
+    action = AuditLog.Action.MODIFICATION
+    message = "Les modifications ont été enregistrées."
+
+    def get_context_data(self, **kwargs):
+        contexte = super().get_context_data(**kwargs)
+        modification = bool(getattr(self.object, "pk", None))
+        contexte.update(
+            titre=f"Modifier {self.object.nom_complet}" if modification else self.titre_creation,
+            aide="" if modification else self.aide,
+            lignes=self.lignes,
+            url_retour=(
+                reverse(f"personnel:{self.nom_detail}", args=[self.object.pk])
+                if modification else reverse(f"personnel:{self.nom_liste}")
+            ),
+        )
+        return contexte
+
+    def form_valid(self, form):
+        reponse = super().form_valid(form)
+        enregistrer_action(self.action, self.request.user, self.object, request=self.request)
+        messages.success(self.request, self.message)
+        return reponse
+
+    def get_success_url(self):
+        return reverse(f"personnel:{self.nom_detail}", args=[self.object.pk])
+
+
+def _basculer_statut(request, objet, nom_detail):
+    """Active ou désactive une fiche, et le compte qui lui est lié (s'il y en a un)."""
+    nouveau = Statut.INACTIF if objet.statut == Statut.ACTIF else Statut.ACTIF
+    compte = getattr(objet, "utilisateur", None)       # un stagiaire n'a pas de compte
+    if compte and compte == request.user and nouveau == Statut.INACTIF:
+        messages.error(request, "Vous ne pouvez pas désactiver votre propre fiche.")
+        return redirect(f"personnel:{nom_detail}", pk=objet.pk)
+
+    objet.statut = nouveau
+    objet.save()
+    if compte:
+        compte.is_active = nouveau == Statut.ACTIF
+        compte.save(update_fields=["is_active"])
+
+    if nouveau == Statut.ACTIF:
+        action, texte = AuditLog.Action.MODIFICATION, "réactivée"
+    else:
+        action, texte = AuditLog.Action.DESACTIVATION, "désactivée"
+    enregistrer_action(action, request.user, objet, request=request)
+    messages.success(request, f"{objet.nom_complet} : fiche {texte}.")
+    return redirect(f"personnel:{nom_detail}", pk=objet.pk)
+
+
+# =====================================================================
+# Journaliers et prestataires
+# =====================================================================
+
+class AgentListeView(AgentsAccesMixin, GrilleMixin, FilterView):
     model = AgentExterne
     filterset_class = AgentExterneFilter
     template_name = "personnel/agent_liste.html"
-    paginate_by = 20
+    tris = {
+        "nom": ("nom", "prenom"),
+        "piece": ("numero_piece",),
+        "type": ("type_agent", "nom"),
+        "service": ("service__nom", "nom"),
+        "statut": ("statut", "nom"),
+    }
 
     def get_queryset(self):
         base = AgentExterne.objects.select_related("service").prefetch_related("contrats")
@@ -45,13 +115,11 @@ class AgentListeView(LectureMixin, FilterView):
 
     def get_context_data(self, **kwargs):
         contexte = super().get_context_data(**kwargs)
-        parametres = self.request.GET.copy()
-        parametres.pop("page", None)
-        contexte["querystring"] = parametres.urlencode()
+        contexte["peut_ajouter"] = services_agents(self.request.user).exists()
         return contexte
 
 
-class AgentDetailView(LectureMixin, DetailView):
+class AgentDetailView(AgentsAccesMixin, DetailView):
     model = AgentExterne
     context_object_name = "agent"
     template_name = "personnel/agent_detail.html"
@@ -63,6 +131,7 @@ class AgentDetailView(LectureMixin, DetailView):
     def get_context_data(self, **kwargs):
         contexte = super().get_context_data(**kwargs)
         agent = self.object
+        utilisateur = self.request.user
         dernier = agent.dernier_contrat
         contexte["contrats"] = agent.contrats.select_related("cree_par").order_by("-date_debut")
         contexte["peut_renouveler"] = bool(
@@ -70,9 +139,10 @@ class AgentDetailView(LectureMixin, DetailView):
             and not agent.est_prestataire
             and not ContratJournalier.objects.filter(contrat_precedent=dernier).exists()
         )
-        contexte["peut_saisir"] = (
-            self.request.user.peut_modifier
-            or agent.service_id in set(services_geres(self.request.user).values_list("pk", flat=True))
+        contexte["peut_gerer"] = peut_gerer_agent(utilisateur, agent)
+        contexte["peut_saisir"] = utilisateur.peut_modifier or (
+            agent.cree_par_id == utilisateur.pk
+            and services_geres(utilisateur).filter(pk=agent.service_id).exists()
         )
         return contexte
 
@@ -163,130 +233,11 @@ def agent_changer_statut(request, pk):
     return redirect("personnel:agent_detail", pk=agent.pk)
 
 
-# ---------- Éléments communs ----------
+# =====================================================================
+# Personnel permanent (Administrateur, Agent RH et Consultation ; jamais les responsables)
+# =====================================================================
 
-class AgentListeView(GrilleMixin, FilterView):
-    model = AgentExterne
-    filterset_class = AgentExterneFilter
-    template_name = "personnel/agent_liste.html"
-    tris = {
-        "nom": ("nom", "prenom"),
-        "piece": ("numero_piece",),
-        "type": ("type_agent", "nom"),
-        "service": ("service__nom", "nom"),
-        "statut": ("statut", "nom"),
-    }
-
-    def get_queryset(self):
-        base = AgentExterne.objects.select_related("service").prefetch_related("contrats")
-        return self.ordonner(agents_visibles(self.request.user, base))
-
-
-class PermanentListeView(GrilleMixin, FilterView):
-    model = PersonnelPermanent
-    filterset_class = PersonnelPermanentFilter
-    template_name = "personnel/permanent_liste.html"
-    tris = {
-        "nom": ("nom", "prenom"),
-        "matricule": ("matricule",),
-        "fonction": ("fonction", "nom"),
-        "service": ("service__nom", "nom"),
-        "statut": ("statut", "nom"),
-    }
-
-    def get_queryset(self):
-        return self.ordonner(PersonnelPermanent.objects.select_related("service", "utilisateur"))
-
-
-# class StagiaireListeView(GrilleMixin, FilterView):
-#     model = Stagiaire
-#     filterset_class = StagiaireFilter
-#     template_name = "personnel/stagiaire_liste.html"
-#     tris = {
-#         "nom": ("nom", "prenom"),
-#         "etablissement": ("etablissement", "nom"),
-#         "service": ("service__nom", "nom"),
-#         "duree": ("duree_mois", "nom"),
-#         "debut": ("date_debut", "nom"),
-#         "statut": ("statut", "nom"),
-#     }
-
-#     def get_queryset(self):
-#         user = self.request.user
-#         #return self.ordonner(Stagiaire.objects.select_related("service", "utilisateur"))
-#         # 1. Si c'est un Admin ou un Agent RH, on retourne TOUS les stagiaires
-#         if user.role in (user.Role.ADMINISTRATEUR, user.Role.AGENT_RH):
-#             return Stagiaire.objects.all()
-        
-#         # 2. Sinon, on récupère les services autorisés pour ce responsable
-#         from apps.organisation.permissions import services_stagiaires
-#         services_autorises = services_stagiaires(user)
-        
-#         # 3. On filtre les stagiaires qui appartiennent à ces services
-#         # (Attention : vérifiez si le champ dans votre modèle Stagiaire s'appelle bien 'service')
-#         return Stagiaire.objects.filter(service__in=services_autorises)
-
-class FormulaireMixin:
-    """Formulaire unique (création et modification) : titre, aide et bouton Annuler."""
-    template_name = "personnel/formulaire.html"
-    titre_creation = ""
-    aide = ""
-    lignes = 3
-    nom_liste = ""
-    nom_detail = ""
-    action = AuditLog.Action.MODIFICATION
-    message = "Les modifications ont été enregistrées."
-
-    def get_context_data(self, **kwargs):
-        contexte = super().get_context_data(**kwargs)
-        modification = bool(getattr(self.object, "pk", None))
-        contexte.update(
-            titre=f"Modifier {self.object.nom_complet}" if modification else self.titre_creation,
-            aide="" if modification else self.aide,
-            lignes=self.lignes,
-            url_retour=(
-                reverse(f"personnel:{self.nom_detail}", args=[self.object.pk])
-                if modification else reverse(f"personnel:{self.nom_liste}")
-            ),
-        )
-        return contexte
-
-    def form_valid(self, form):
-        reponse = super().form_valid(form)
-        enregistrer_action(self.action, self.request.user, self.object, request=self.request)
-        messages.success(self.request, self.message)
-        return reponse
-
-    def get_success_url(self):
-        return reverse(f"personnel:{self.nom_detail}", args=[self.object.pk])
-
-
-def _basculer_statut(request, objet, nom_detail):
-    """Active ou désactive une fiche, et le compte qui lui est lié."""
-    nouveau = Statut.INACTIF if objet.statut == Statut.ACTIF else Statut.ACTIF
-    compte = objet.utilisateur
-    if compte and compte == request.user and nouveau == Statut.INACTIF:
-        messages.error(request, "Vous ne pouvez pas désactiver votre propre fiche.")
-        return redirect(f"personnel:{nom_detail}", pk=objet.pk)
-
-    objet.statut = nouveau
-    objet.save()
-    if compte:
-        compte.is_active = nouveau == Statut.ACTIF
-        compte.save(update_fields=["is_active"])
-
-    if nouveau == Statut.ACTIF:
-        action, texte = AuditLog.Action.MODIFICATION, "réactivée"
-    else:
-        action, texte = AuditLog.Action.DESACTIVATION, "désactivée"
-    enregistrer_action(action, request.user, objet, request=request)
-    messages.success(request, f"{objet.nom_complet} : fiche {texte}.")
-    return redirect(f"personnel:{nom_detail}", pk=objet.pk)
-
-
-# ---------- Personnel permanent ----------
-
-class PermanentDetailView(PersonnelPermanentAccesMixin, DetailView):
+class PermanentListeView(PersonnelPermanentAccesMixin, GrilleMixin, FilterView):
     model = PersonnelPermanent
     filterset_class = PersonnelPermanentFilter
     template_name = "personnel/permanent_liste.html"
@@ -345,7 +296,9 @@ def permanent_changer_statut(request, pk):
     return _basculer_statut(request, get_object_or_404(PersonnelPermanent, pk=pk), "permanent_detail")
 
 
-# ---------- Stagiaires ----------
+# =====================================================================
+# Stagiaires (ajoutés et gérés par le responsable du service concerné)
+# =====================================================================
 
 class StagiaireListeView(GrilleMixin, FilterView):
     model = Stagiaire
@@ -364,6 +317,11 @@ class StagiaireListeView(GrilleMixin, FilterView):
         base = Stagiaire.objects.select_related("service")
         return self.ordonner(stagiaires_visibles(self.request.user, base))
 
+    def get_context_data(self, **kwargs):
+        contexte = super().get_context_data(**kwargs)
+        contexte["peut_ajouter"] = services_stagiaires(self.request.user).exists()
+        return contexte
+
 
 class StagiaireDetailView(LectureMixin, DetailView):
     model = Stagiaire
@@ -378,6 +336,7 @@ class StagiaireDetailView(LectureMixin, DetailView):
         contexte = super().get_context_data(**kwargs)
         contexte["renouvellements"] = self.object.renouvellements.select_related("valide_par")
         contexte["durees"] = Stagiaire.Duree.choices
+        contexte["peut_gerer"] = peut_gerer_stagiaire(self.request.user, self.object)
         return contexte
 
 
@@ -402,16 +361,22 @@ class StagiaireModificationView(StagiaireGestionMixin, StagiaireFormMixin, Formu
     lignes = 4
     nom_liste, nom_detail = "stagiaire_liste", "stagiaire_detail"
 
-@ecriture_requise
+
+@login_required
 @require_POST
 def stagiaire_changer_statut(request, pk):
-    return _basculer_statut(request, get_object_or_404(Stagiaire, pk=pk), "stagiaire_detail")
+    stagiaire = get_object_or_404(Stagiaire, pk=pk)
+    if not peut_gerer_stagiaire(request.user, stagiaire):
+        raise PermissionDenied
+    return _basculer_statut(request, stagiaire, "stagiaire_detail")
 
 
-@ecriture_requise
+@login_required
 @require_POST
 def stagiaire_renouveler(request, pk):
     stagiaire = get_object_or_404(Stagiaire, pk=pk)
+    if not peut_gerer_stagiaire(request.user, stagiaire):
+        raise PermissionDenied
     try:
         duree = int(request.POST.get("duree_mois", ""))
         renouveler_stage(stagiaire, duree, request.user, request.POST.get("motif", "").strip())
@@ -424,7 +389,9 @@ def stagiaire_renouveler(request, pk):
     return redirect("personnel:stagiaire_detail", pk=stagiaire.pk)
 
 
-# ---------- Page d'accueil du responsable de service ----------
+# =====================================================================
+# Page d'accueil du responsable de service
+# =====================================================================
 
 class MonEspaceView(LectureMixin, TemplateView):
     template_name = "personnel/mon_espace.html"

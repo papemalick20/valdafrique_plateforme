@@ -4,7 +4,7 @@ from django.core.exceptions import ValidationError
 from apps.organisation.models import Service
 from apps.personnel.models import Statut
 
-from .rapports import CHOIX, JOURNALIERS, PERMANENTS
+from .rapports import CHOIX, JOURNALIERS, PERMANENTS, types_autorises
 
 
 def _champ_date(libelle):
@@ -28,9 +28,11 @@ class RapportForm(forms.Form):
     
 
     def __init__(self, *args, utilisateur=None, **kwargs):
-        super().__init__(*args, **kwargs)
-        if utilisateur is not None and utilisateur.role == utilisateur.Role.RESPONSABLE:
-           self.fields["type"].choices = [c for c in CHOIX if c[0] != PERMANENTS]
+            super().__init__(*args, **kwargs)
+            if utilisateur is not None:
+                autorises = types_autorises(utilisateur)
+                self.fields["type"].choices = [c for c in CHOIX if c[0] in autorises]
+                self.fields["type"].initial = autorises[0]
 
     def clean(self):
         donnees = super().clean()

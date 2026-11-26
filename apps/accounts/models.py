@@ -103,3 +103,13 @@ class Utilisateur(AbstractBaseUser, PermissionsMixin):
         """Administrateur, Agent RH, ou responsable d'un service qui accepte des journaliers."""
         from .permissions import services_agents
         return services_agents(self).exists()
+
+    
+    @property
+    def acces_agents(self):
+        """Journaliers, prestataires et contrats : tous les rôles, sauf un responsable
+        dont aucun service n'accueille de journaliers."""
+        if self.role != self.Role.RESPONSABLE:
+            return True
+        from .permissions import services_agents
+        return services_agents(self).exists()

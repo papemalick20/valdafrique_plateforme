@@ -24,15 +24,19 @@
           <i class="bi bi-person-vcard"></i> Personnel permanent
         </a>
       {% endif %}
+      {% if user.acces_agents %}
       <a class="nav-link {% if request.resolver_match.namespace == 'personnel' and 'agent' in vue %}active{% endif %}" href="{% url 'personnel:agent_liste' %}">
         <i class="bi bi-people"></i> Journaliers et prestataires
       </a>
+      {% endif %}
       <a class="nav-link {% if 'stagiaire' in vue %}active{% endif %}" href="{% url 'personnel:stagiaire_liste' %}">
         <i class="bi bi-mortarboard"></i> Stagiaires
       </a>
+      {% if user.acces_agents %}
       <a class="nav-link {% if request.resolver_match.namespace == 'contrats' %}active{% endif %}" href="{% url 'contrats:liste' %}">
         <i class="bi bi-file-earmark-text"></i> Contrats journaliers
       </a>
+      {% endif %}
 
       <p class="nav-section">Rapports</p>
       <a class="nav-link {% if vue == 'rapport' %}active{% endif %}" href="{% url 'reporting:rapport' %}">

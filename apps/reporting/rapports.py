@@ -117,3 +117,12 @@ def construire(type_rapport, debut=None, fin=None, service=None, statut=None, ut
     if statut:
         queryset = queryset.filter(statut=statut)
     return queryset.select_related("service").order_by("nom", "prenom", "pk")
+
+def types_autorises(utilisateur):
+    """Types de rapports accessibles à l'utilisateur."""
+    types = [code for code, _ in CHOIX]
+    if utilisateur.role == utilisateur.Role.RESPONSABLE:
+        types.remove(PERMANENTS)
+        if not utilisateur.acces_agents:
+            types = [t for t in types if t not in (JOURNALIERS, PRESTATAIRES)]
+    return types
