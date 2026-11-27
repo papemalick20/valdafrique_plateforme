@@ -22,6 +22,12 @@ from .rapports import CHOIX, COLONNES, JOURNALIERS, NOTES, construire, types_aut
 class TableauDeBordView(LectureMixin, TemplateView):
     template_name = "reporting/tableau_de_bord.html"
 
+    def dispatch(self, request, *args, **kwargs):
+        # Le responsable de service a sa propre page d'accueil
+        if request.user.is_authenticated and request.user.role == request.user.Role.RESPONSABLE:
+            return redirect("personnel:mon_espace")
+        return super().dispatch(request, *args, **kwargs)
+
     def get_context_data(self, **kwargs):
         contexte = super().get_context_data(**kwargs)
         kpi = queries.indicateurs()

@@ -5,7 +5,7 @@ from django.contrib.auth.views import LoginView, PasswordChangeView
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
-
+from django.core.exceptions import PermissionDenied
 from django.urls import reverse_lazy
 from .forms import ConnexionForm, InscriptionForm, MotDePasseOublieForm
 from .permissions import ecriture_requise, peut_reinitialiser

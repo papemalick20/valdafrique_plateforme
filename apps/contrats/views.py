@@ -6,8 +6,9 @@ from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 from django_filters.views import FilterView
-
-from apps.accounts.permissions import contrats_visibles, peut_saisir_pointage, services_geres
+from apps.accounts.permissions import (
+    AgentsAccesMixin, contrats_visibles, peut_saisir_pointage, services_geres,
+)
 from apps.audit.models import AuditLog
 from apps.audit.services import enregistrer_action
 from apps.personnel.mixins import GrilleMixin
@@ -17,7 +18,7 @@ from .forms import PointageForm
 from .models import ContratJournalier
 
 
-class ContratListeView(GrilleMixin, FilterView):
+class ContratListeView(AgentsAccesMixin, GrilleMixin, FilterView):
     model = ContratJournalier
     filterset_class = ContratFilter
     template_name = "contrats/liste.html"
