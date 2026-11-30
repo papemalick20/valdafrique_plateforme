@@ -1,0 +1,6 @@
+{% if nb_contrats_a_renouveler %}
+<div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2">
+  <span><i class="bi bi-hourglass-split me-2"></i><strong>{{ nb_contrats_a_renouveler }}</strong> contrat{{ nb_contrats_a_renouveler|pluralize }} journalier{{ nb_contrats_a_renouveler|pluralize }} se termine{{ nb_contrats_a_renouveler|pluralize:",nt" }} aujourd'hui ou demain et n'{{ nb_contrats_a_renouveler|pluralize:"a,ont" }} pas encore été renouvelé{{ nb_contrats_a_renouveler|pluralize }}.</span>
+  <a class="btn btn-sm btn-warning" href="{% url 'contrats:liste' %}?situation=bientot">Voir</a>
+</div>
+{% endif %}

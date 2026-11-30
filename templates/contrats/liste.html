@@ -4,6 +4,7 @@
 {% block sous_titre %}<p class="sous-titre">{{ page_obj.paginator.count }} contrat{{ page_obj.paginator.count|pluralize }}</p>{% endblock %}
 
 {% block contenu %}
+{% include "contrats/_alerte.html" %}
 <div class="card mb-3"><div class="card-body pb-1">
   <form method="get" class="row g-3 align-items-end" data-no-lock>
     {% include "partials/filtre_caches.html" %}

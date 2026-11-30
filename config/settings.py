@@ -79,6 +79,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "apps.accounts.context_processors.comptes_en_attente",
+                "apps.contrats.context_processors.alertes_contrats",
             ],
         },
     },
@@ -178,3 +179,7 @@ EMAIL_PORT = env.int("EMAIL_PORT", default=587)
 EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
 EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
 EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
+
+# Alertes d'expiration des contrats journaliers
+SITE_URL = env("SITE_URL", default="http://127.0.0.1:8000")      # adresse de la plateforme, utilisée dans les e-mails
+ALERTE_EXPIRATION_JOURS = env.int("ALERTE_EXPIRATION_JOURS", default=1)

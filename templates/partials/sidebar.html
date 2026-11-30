@@ -35,6 +35,7 @@
       {% if user.acces_agents %}
       <a class="nav-link {% if request.resolver_match.namespace == 'contrats' %}active{% endif %}" href="{% url 'contrats:liste' %}">
         <i class="bi bi-file-earmark-text"></i> Contrats journaliers
+        {% if nb_contrats_a_renouveler %}<span class="badge-soon" style="background:#f59e0b;color:#1e2a24">{{ nb_contrats_a_renouveler }}</span>{% endif %}
       </a>
       {% endif %}
 

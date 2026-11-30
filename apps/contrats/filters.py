@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 import django_filters
 from django import forms
 from django.db.models import Q
@@ -7,6 +9,7 @@ from apps.accounts.permissions import services_geres
 from apps.organisation.models import Service
 
 from .models import ContratJournalier
+from .services import jours_alerte
 
 
 def _widget_date():
@@ -21,7 +24,12 @@ class ContratFilter(django_filters.FilterSet):
         label="Service",
     )
     situation = django_filters.ChoiceFilter(
-        choices=[("en_cours", "En cours"), ("a_venir", "À venir"), ("expire", "Expiré")],
+        choices=[
+            ("bientot", "À renouveler (fin proche)"),
+            ("en_cours", "En cours"),
+            ("a_venir", "À venir"),
+            ("expire", "Expiré"),
+        ],
         method="filtrer_situation", label="Situation", empty_label="Toutes",
     )
     du = django_filters.DateFilter(
@@ -46,6 +54,11 @@ class ContratFilter(django_filters.FilterSet):
 
     def filtrer_situation(self, queryset, name, valeur):
         jour = timezone.localdate()
+        if valeur == "bientot":
+            return queryset.filter(
+                date_fin__gte=jour, date_fin__lte=jour + timedelta(days=jours_alerte()),
+                renouvellement__isnull=True, agent__statut="ACTIF",
+            )
         if valeur == "en_cours":
             return queryset.filter(date_debut__lte=jour, date_fin__gte=jour)
         if valeur == "a_venir":
