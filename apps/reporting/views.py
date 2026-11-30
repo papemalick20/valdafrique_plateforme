@@ -14,7 +14,7 @@ from apps.accounts.permissions import LectureMixin
 from apps.personnel.mixins import GrilleMixin
 from apps.personnel.models import AgentExterne
 
-from . import queries
+from . import queries, exports
 from .forms import RapportForm
 from .rapports import CHOIX, COLONNES, JOURNALIERS, NOTES, construire, types_autorises
 
