@@ -94,3 +94,41 @@ class AgentTests(TestCase):
         self.assertEqual(agent.cree_par, self.resp_prod)
         self.assertEqual(agent.service.code, "PROD")
         self.assertEqual(ContratJournalier.objects.filter(agent=agent).count(), 1)
+
+
+class RenouvellementDuStageParLeResponsableTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.services = creer_services()
+        cls.rh = creer_utilisateur("rh@test.sn", Role.AGENT_RH, "R001")
+        cls.resp_prod = creer_responsable(cls.services["PROD"], "M001", "resp.prod@test.sn")
+        cls.resp_mag = creer_responsable(cls.services["MAG"], "M003", "resp.mag@test.sn")
+        cls.stagiaire = creer_stagiaire(cls.services["PROD"], cls.resp_prod, "s1@test.sn")
+
+    def renouveler_par(self, utilisateur, duree="2"):
+        self.client.force_login(utilisateur, backend=BACKEND)
+        return self.client.post(
+            reverse("personnel:stagiaire_renouveler", args=[self.stagiaire.pk]),
+            {"duree_mois": duree, "motif": "Prolongation"},
+        )
+
+    def test_le_responsable_qui_l_a_ajoute_peut_renouveler(self):
+        self.assertEqual(self.renouveler_par(self.resp_prod).status_code, 302)
+        self.stagiaire.refresh_from_db()
+        self.assertEqual(self.stagiaire.date_fin, date(2027, 4, 4))
+        self.assertEqual(self.stagiaire.nb_renouvellements, 1)
+
+    def test_un_autre_responsable_est_refuse(self):
+        self.assertEqual(self.renouveler_par(self.resp_mag).status_code, 403)
+        self.stagiaire.refresh_from_db()
+        self.assertEqual(self.stagiaire.nb_renouvellements, 0)
+
+    def test_le_rh_peut_renouveler(self):
+        self.assertEqual(self.renouveler_par(self.rh).status_code, 302)
+        self.stagiaire.refresh_from_db()
+        self.assertEqual(self.stagiaire.nb_renouvellements, 1)
+
+    def test_une_duree_invalide_est_refusee(self):
+        self.renouveler_par(self.resp_prod, duree="9")
+        self.stagiaire.refresh_from_db()
+        self.assertEqual(self.stagiaire.nb_renouvellements, 0)
