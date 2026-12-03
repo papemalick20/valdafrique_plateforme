@@ -8,7 +8,7 @@ from django.views.decorators.http import require_POST
 from django.core.exceptions import PermissionDenied
 from django.urls import reverse_lazy
 from .forms import ConnexionForm, InscriptionForm, MotDePasseOublieForm
-from .permissions import ecriture_requise, peut_reinitialiser
+from .permissions import ecriture_requise, peut_reinitialiser, services_geres
 
 from apps.audit.models import AuditLog
 from apps.audit.services import enregistrer_action
@@ -191,3 +191,14 @@ def reinitialiser_compte(request, pk=None):
         f"connexion. {suite}",
     )
     return redirect("reinitialisations")
+
+# ---------- Profil de l'utilisateur connecté ----------
+
+@login_required
+def profil(request):
+    utilisateur = request.user
+    return render(request, "accounts/profil.html", {
+        "fiche": getattr(utilisateur, "fiche_personnel", None),
+        "services": services_geres(utilisateur).order_by("nom"),
+        "activite": AuditLog.objects.filter(utilisateur=utilisateur).order_by("-date")[:10],
+    })

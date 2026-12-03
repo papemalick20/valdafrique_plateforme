@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block titre %}Mon profil{% endblock %}
+{% block titre_page %}Mon profil{% endblock %}
+{% block actions %}
+  <a class="btn btn-outline-primary" href="{% url 'changer_mot_de_passe' %}"><i class="bi bi-key"></i> Changer mon mot de passe</a>
+{% endblock %}
+
+{% block contenu %}
+<div class="row g-3">
+  <div class="col-lg-4">
+    <div class="card text-center h-100"><div class="card-body p-4">
+      <div class="avatar mx-auto mb-3" style="width:88px;height:88px;font-size:2rem">{{ user.prenom|slice:":1"|upper }}{{ user.nom|slice:":1"|upper }}</div>
+      <h2 class="h5 mb-2">{{ user.prenom }} {{ user.nom|upper }}</h2>
+      <span class="badge-statut badge-actif">{{ user.get_role_display }}</span>
+      {% if fiche.fonction %}<p class="text-muted mt-3 mb-0">{{ fiche.fonction }}</p>{% endif %}
+    </div></div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="card mb-3">
+      <div class="card-header">Mes informations</div>
+      <div class="card-body">
+        <dl class="row mb-0">
+          <dt class="col-sm-4">Matricule</dt><dd class="col-sm-8">{{ user.matricule|default:"—" }}</dd>
+          <dt class="col-sm-4">Adresse e-mail</dt><dd class="col-sm-8">{{ user.email }}</dd>
+          <dt class="col-sm-4">Service d'affectation</dt><dd class="col-sm-8">{{ fiche.service|default:"—" }}</dd>
+          {% if services %}
+          <dt class="col-sm-4">Service{{ services|length|pluralize }} dirigé{{ services|length|pluralize }}</dt>
+          <dd class="col-sm-8">{% for s in services %}<span class="badge-statut badge-actif">{{ s.nom }}</span> {% endfor %}</dd>
+          {% endif %}
+          <dt class="col-sm-4">Compte créé le</dt><dd class="col-sm-8">{{ user.date_creation|date:"d/m/Y" }}</dd>
+          <dt class="col-sm-4">Dernière connexion</dt><dd class="col-sm-8">{{ user.last_login|date:"d/m/Y à H:i"|default:"—" }}</dd>
+        </dl>
+      </div>
+      <div class="card-footer bg-white small text-muted">
+        <i class="bi bi-info-circle me-1"></i>Pour modifier votre nom, votre adresse e-mail ou votre service, contactez l'administration.
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">Mon activité récente</div>
+      <div class="table-responsive">
+        <table class="table table-modern">
+          <thead><tr><th>Date</th><th>Action</th><th>Détail</th></tr></thead>
+          <tbody>
+          {% for e in activite %}
+            <tr>
+              <td class="text-nowrap">{{ e.date|date:"d/m/Y H:i" }}</td>
+              <td>{{ e.get_action_display }}</td>
+              <td class="small">{{ e.description|default:"—"|truncatechars:80 }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="3" class="text-center text-muted py-4">Aucune activité enregistrée.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

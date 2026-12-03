@@ -18,4 +18,5 @@ urlpatterns = [
     path("reinitialisations/", views.reinitialisations, name="reinitialisations"),
     path("reinitialisations/direct/", views.reinitialiser_compte, name="reinitialiser_direct"),
     path("reinitialisations/<int:pk>/", views.reinitialiser_compte, name="reinitialiser_compte"),
+    path("profil/", views.profil, name="profil"),
 ]

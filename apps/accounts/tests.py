@@ -83,6 +83,18 @@ class AccesParRoleTests(TestCase):
         self.assertEqual(self.code(self.admin, "reporting:tableau_de_bord"), 200)
 
 
+    def test_profil_accessible_a_tous_les_roles(self):
+        for u in (self.admin, self.rh, self.consultation, self.resp_prod, self.resp_info):
+            self.assertEqual(self.code(u, "profil"), 200, u.email)
+
+
+    def test_profil_demande_une_connexion(self):
+        self.client.logout()
+        reponse = self.client.get(reverse("profil"))
+        self.assertEqual(reponse.status_code, 302)
+        self.assertIn(reverse("connexion"), reponse.url)
+
+
 class VisibiliteTests(TestCase):
     """Un responsable ne voit que ce qu'il a lui-même ajouté ; l'Administrateur et le RH voient tout."""
 
