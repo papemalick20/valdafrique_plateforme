@@ -183,3 +183,26 @@ EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
 # Alertes d'expiration des contrats journaliers
 SITE_URL = env("SITE_URL", default="http://127.0.0.1:8000")      # adresse de la plateforme, utilisée dans les e-mails
 ALERTE_EXPIRATION_JOURS = env.int("ALERTE_EXPIRATION_JOURS", default=1)
+
+
+# ---------- Production ----------
+CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
+
+# Les cookies « Secure » ne fonctionnent qu'en HTTPS : activez HTTPS=True dans .env seulement si un certificat est installé
+HTTPS = env.bool("HTTPS", default=False)
+SESSION_COOKIE_SECURE = HTTPS
+CSRF_COOKIE_SECURE = HTTPS
+SECURE_CONTENT_TYPE_NOSNIFF = True
+X_FRAME_OPTIONS = "DENY"
+
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
+}
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "root": {"handlers": ["console"], "level": "WARNING"},
+}
