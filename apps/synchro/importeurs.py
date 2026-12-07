@@ -21,6 +21,7 @@ def importer_permanents(lignes):
 
     for numero, ligne in enumerate(lignes, start=1):
         matricule = _texte(ligne.get("matricule"))
+        
         nom = _texte(ligne.get("nom"))
         if not matricule or not nom:
             _ignorer(resultat, f"ligne {numero} : matricule ou nom manquant")
