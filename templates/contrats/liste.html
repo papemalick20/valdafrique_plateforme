@@ -31,7 +31,7 @@
     <tbody>
     {% for c in object_list %}
       <tr>
-        <td><a class="fw-semibold text-decoration-none" href="{% url 'personnel:agent_detail' c.agent.pk %}">{{ c.agent.nom|upper }} {{ c.agent.prenom }}</a></td>
+        <td><a class="fw-semibold text-decoration-none" href="{% url 'personnel:agent_detail' c.agent.pk as fiche_url %}{% include "partials/identite.html" with nom=c.agent.nom prenom=c.agent.prenom sous=c.agent.numero_piece url=fiche_url %}">{{ c.agent.nom|upper }} {{ c.agent.prenom }}</a></td>
         <td>{{ c.agent.service }}</td>
         <td>{{ c.date_debut|date:"d/m/Y" }}</td>
         <td>{{ c.date_fin|date:"d/m/Y" }}</td>

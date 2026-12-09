@@ -1,24 +1,27 @@
 {% extends "base.html" %}
 {% block titre %}Mon espace{% endblock %}
-{% block titre_page %}Mon espace{% endblock %}
-{% block sous_titre %}
-  <p class="sous-titre">Responsable de
-    {% for s in services %}<span class="badge-statut badge-actif">{{ s.nom }}</span> {% empty %}aucun service{% endfor %}
-  </p>
-{% endblock %}
-{% block actions %}
-  {% if user.peut_ajouter_agents %}<a class="btn btn-outline-primary" href="{% url 'personnel:agent_creation' %}"><i class="bi bi-plus-lg"></i> Nouvel agent</a>{% endif %}
-  {% if user.peut_ajouter_stagiaires %}<a class="btn btn-primary" href="{% url 'personnel:stagiaire_creation' %}"><i class="bi bi-plus-lg"></i> Nouveau stagiaire</a>{% endif %}
-{% endblock %}
+{% block titre_page %}{% endblock %}
 
 {% block contenu %}
+<div class="accueil-hero">
+  <div>
+    <h2>Bonjour, {{ user.prenom }}</h2>
+    <p>Responsable de {% for s in services %}<span class="badge-statut">{{ s.nom }}</span> {% empty %}aucun service{% endfor %}</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    {% if user.peut_ajouter_agents %}<a class="btn btn-light" href="{% url 'personnel:agent_creation' %}"><i class="bi bi-plus-lg"></i> Nouvel agent</a>{% endif %}
+    {% if user.peut_ajouter_stagiaires %}<a class="btn btn-outline-light" href="{% url 'personnel:stagiaire_creation' %}"><i class="bi bi-plus-lg"></i> Nouveau stagiaire</a>{% endif %}
+  </div>
+</div>
+
 {% include "contrats/_alerte.html" %}
+
 <div class="row g-3 mb-3">
   <div class="col-md-4"><div class="card stat-card"><div class="stat-icon"><i class="bi bi-mortarboard"></i></div>
     <div><div class="stat-value">{{ nb_total }}</div><div class="stat-label">Mes stagiaires</div></div></div></div>
-  <div class="col-md-4"><div class="card stat-card"><div class="stat-icon"><i class="bi bi-person-check"></i></div>
+  <div class="col-md-4"><div class="card stat-card"><div class="stat-icon bleu"><i class="bi bi-person-check"></i></div>
     <div><div class="stat-value">{{ nb_en_cours }}</div><div class="stat-label">Stages en cours</div></div></div></div>
-  <div class="col-md-4"><div class="card stat-card"><div class="stat-icon"><i class="bi bi-hourglass-split"></i></div>
+  <div class="col-md-4"><div class="card stat-card"><div class="stat-icon ambre"><i class="bi bi-hourglass-split"></i></div>
     <div><div class="stat-value">{{ nb_bientot }}</div><div class="stat-label">Se terminent sous 30 jours</div></div></div></div>
 </div>
 
@@ -33,16 +36,16 @@
       <tbody>
       {% for s in stagiaires %}
         <tr>
-          <td><a class="fw-semibold text-decoration-none" href="{% url 'personnel:stagiaire_detail' s.pk %}">{{ s.nom|upper }} {{ s.prenom }}</a><div class="small text-muted">{{ s.email }}</div></td>
+          <td>{% url 'personnel:stagiaire_detail' s.pk as fiche_url %}{% include "partials/identite.html" with nom=s.nom prenom=s.prenom sous=s.email url=fiche_url %}</td>
           <td>{{ s.etablissement }}</td>
           <td>{{ s.service }}</td>
           <td>{{ s.get_duree_mois_display }}</td>
-          <td>{{ s.date_debut|date:"d/m/Y" }} → {{ s.date_fin|date:"d/m/Y" }}</td>
+          <td class="text-nowrap">{{ s.date_debut|date:"d/m/Y" }} → {{ s.date_fin|date:"d/m/Y" }}</td>
           <td><span class="badge-statut {% if s.situation == 'En cours' %}badge-encours{% elif s.situation == 'Terminé' %}badge-termine{% else %}badge-avenir{% endif %}">{{ s.situation }}</span></td>
           <td><span class="badge-statut {% if s.statut == 'ACTIF' %}badge-actif{% else %}badge-inactif{% endif %}">{{ s.get_statut_display }}</span></td>
         </tr>
       {% empty %}
-        <tr><td colspan="7" class="text-center text-muted py-5">Vous n'avez encore ajouté aucun stagiaire.</td></tr>
+        <tr><td colspan="7">{% include "partials/vide.html" with icone="bi-mortarboard" titre="Aucun stagiaire pour le moment" texte="Ajoutez votre premier stagiaire avec le bouton « Nouveau stagiaire »." %}</td></tr>
       {% endfor %}
       </tbody>
     </table>
