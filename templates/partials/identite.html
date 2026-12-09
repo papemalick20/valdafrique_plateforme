@@ -1,22 +1,7 @@
 <div class="identite">
   <span class="avatar avatar-sm">{{ prenom|slice:":1"|upper }}{{ nom|slice:":1"|upper }}</span>
   <div>
-    {% if url %}
-      <a class="identite-nom identite-lien-vert" href="{{ url }}">{{ nom|upper }} {{ prenom }}</a>
-    {% else %}
-      <span class="identite-nom">{{ nom|upper }} {{ prenom }}</span>
-    {% endif %}
+    {% if url %}<a class="identite-nom" href="{{ url }}">{{ nom|upper }} {{ prenom }}</a>{% else %}<span class="identite-nom">{{ nom|upper }} {{ prenom }}</span>{% endif %}
     {% if sous %}<div class="identite-sous">{{ sous }}</div>{% endif %}
   </div>
 </div>
-
-<style>
-  .identite-lien-vert {
-    color: #198754; /* Vert type Bootstrap */
-    text-decoration: none;
-  }
-  .identite-lien-vert:hover {
-    color: #146c43;
-    text-decoration: underline;
-  }
-</style>
