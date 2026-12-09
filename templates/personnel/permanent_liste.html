@@ -25,7 +25,7 @@
     <tbody>
     {% for p in object_list %}
       <tr>
-        <td><a class="fw-semibold text-decoration-none" href="{% url 'personnel:permanent_detail' p.pk as fiche_url %}{% include "partials/identite.html" with nom=p.nom prenom=p.prenom sous=p.fonction url=fiche_url %}">{{ p.nom|upper }} {{ p.prenom }}</a></td>
+        <td>{% url 'personnel:permanent_detail' p.pk as fiche_url %}{% include "partials/identite.html" with nom=p.nom prenom=p.prenom sous=p.fonction url=fiche_url %}</td>
         <td>{{ p.matricule }}</td>
         <td>{{ p.fonction|default:"—" }}</td>
         <td>{{ p.service }}</td>

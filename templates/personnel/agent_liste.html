@@ -27,7 +27,7 @@
     <tbody>
     {% for agent in object_list %}
       <tr>
-        <td>{% url 'personnel:permanent_detail' p.pk as fiche_url %}{% include "partials/identite.html" with nom=p.nom prenom=p.prenom sous=p.fonction url=fiche_url %}</td>
+        <td>{% url 'personnel:agent_detail' agent.pk as fiche_url %}{% include "partials/identite.html" with nom=agent.nom prenom=agent.prenom sous=agent.numero_piece url=fiche_url %}</td>
         <td>{{ agent.numero_piece }}</td>
         <td>{% if agent.est_prestataire %}<span class="badge-statut badge-avenir">Prestataire</span>{% else %}<span class="badge-statut badge-encours">Journalier</span>{% endif %}</td>
         <td>{{ agent.service }}</td>
