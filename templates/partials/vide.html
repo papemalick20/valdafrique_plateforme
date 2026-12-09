@@ -1,0 +1,5 @@
+<div class="etat-vide">
+  <div class="etat-vide-icone"><i class="bi {{ icone|default:'bi-inbox' }}"></i></div>
+  <p class="etat-vide-titre">{{ titre|default:"Aucun résultat" }}</p>
+  {% if texte %}<p class="etat-vide-texte">{{ texte }}</p>{% endif %}
+</div>
