@@ -1,75 +1,105 @@
 {% extends "base.html" %}
 {% block titre %}{{ stagiaire.nom_complet }}{% endblock %}
-{% block titre_page %}{{ stagiaire.nom|upper }} {{ stagiaire.prenom }}{% endblock %}
-{% block sous_titre %}
-  <p class="sous-titre">Stagiaire ·
-    <span class="badge-statut {% if stagiaire.situation == 'En cours' %}badge-encours{% elif stagiaire.situation == 'Terminé' %}badge-termine{% else %}badge-avenir{% endif %}">{{ stagiaire.situation }}</span>
-    <span class="badge-statut {% if stagiaire.statut == 'ACTIF' %}badge-actif{% else %}badge-inactif{% endif %}">{{ stagiaire.get_statut_display }}</span></p>
-{% endblock %}
-{% block actions %}
-  <a class="btn btn-outline-secondary" href="{% url 'personnel:stagiaire_liste' %}"><i class="bi bi-arrow-left"></i> Liste</a>
-  {% if user.peut_modifier %}
-    <a class="btn btn-outline-primary" href="{% url 'personnel:stagiaire_modification' stagiaire.pk %}"><i class="bi bi-pencil"></i> Modifier</a>
-    <button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#modalRenouveler"><i class="bi bi-arrow-repeat"></i> Renouveler le stage</button>
-  {% endif %}
+{% block titre_page %}{% endblock %}
+{% block fil %}
+<nav class="fil" aria-label="Fil d'Ariane"><ol class="breadcrumb">
+  <li class="breadcrumb-item"><a href="{% url 'accueil' %}"><i class="bi bi-house-door"></i></a></li>
+  <li class="breadcrumb-item"><a href="{% url 'personnel:stagiaire_liste' %}">Stagiaires</a></li>
+  <li class="breadcrumb-item active" aria-current="page">{{ stagiaire.nom_complet }}</li>
+</ol></nav>
 {% endblock %}
 
 {% block contenu %}
-<div class="row g-3">
-  <div class="col-lg-5">
-    <div class="card h-100"><div class="card-header">Informations</div><div class="card-body">
-      <dl class="row mb-0">
-        <dt class="col-5">E-mail</dt><dd class="col-7">{{ stagiaire.email }}</dd>
-        <dt class="col-5">Établissement</dt><dd class="col-7">{{ stagiaire.etablissement }}</dd>
-        <dt class="col-5">Service</dt><dd class="col-7">{{ stagiaire.service }}</dd>
-        <dt class="col-5">Durée initiale</dt><dd class="col-7">{{ stagiaire.get_duree_mois_display }}</dd>
-        <dt class="col-5">Début</dt><dd class="col-7">{{ stagiaire.date_debut|date:"d/m/Y" }}</dd>
-        <dt class="col-5">Fin actuelle</dt><dd class="col-7">{{ stagiaire.date_fin|date:"d/m/Y" }}</dd>
-        <dt class="col-5">Ajouté par</dt><dd class="col-7">{% if stagiaire.cree_par %}{{ stagiaire.cree_par.prenom }} {{ stagiaire.cree_par.nom }}{% else %}—{% endif %}</dd>
-        <dt class="col-5">Compte</dt>
-        <dd class="col-7">{% if stagiaire.utilisateur %}{% if stagiaire.utilisateur.is_active %}Activé{% else %}En attente d'activation{% endif %}{% else %}<span class="text-muted">Aucun compte</span>{% endif %}</dd>
-      </dl>
-    </div>
-    {% if user.peut_modifier %}
-    <div class="card-footer bg-white">
-      <form method="post" action="{% url 'personnel:stagiaire_statut' stagiaire.pk %}">{% csrf_token %}
-        {% if stagiaire.statut == 'ACTIF' %}
-          <button class="btn btn-sm btn-outline-danger" type="submit" data-confirm="Désactiver {{ stagiaire.nom_complet }} ? Son accès à la plateforme sera aussi bloqué."><i class="bi bi-person-dash"></i> Désactiver</button>
-        {% else %}
-          <button class="btn btn-sm btn-outline-success" type="submit"><i class="bi bi-person-check"></i> Réactiver</button>
-        {% endif %}
-      </form>
-    </div>
-    {% endif %}
-    </div>
+<div class="fiche-entete">
+  <span class="avatar avatar-xl">{{ stagiaire.prenom|slice:":1"|upper }}{{ stagiaire.nom|slice:":1"|upper }}</span>
+  <div>
+    <h1>{{ stagiaire.nom|upper }} {{ stagiaire.prenom }}</h1>
+    <p class="fiche-sous">{{ stagiaire.etablissement }} · {{ stagiaire.service }}</p>
+    <span class="badge-statut {% if stagiaire.situation == 'En cours' %}badge-encours{% elif stagiaire.situation == 'Terminé' %}badge-termine{% else %}badge-avenir{% endif %}">{{ stagiaire.situation }}</span>
+    <span class="badge-statut {% if stagiaire.statut == 'ACTIF' %}badge-actif{% else %}badge-inactif{% endif %}">{{ stagiaire.get_statut_display }}</span>
   </div>
-
-  <div class="col-lg-7">
-    <div class="card h-100"><div class="card-header">Renouvellements ({{ stagiaire.nb_renouvellements }})</div>
-    <div class="table-responsive">
-      <table class="table table-modern">
-        <thead><tr><th>Début</th><th>Fin</th><th>Durée</th><th>Motif</th><th>Validé par</th></tr></thead>
-        <tbody>
-        {% for r in renouvellements %}
-          <tr>
-            <td>{{ r.date_debut|date:"d/m/Y" }}</td><td>{{ r.date_fin|date:"d/m/Y" }}</td>
-            <td>{{ r.get_duree_mois_display }}</td><td class="small">{{ r.motif|default:"—"|truncatechars:40 }}</td>
-            <td class="small">{{ r.valide_par.nom_complet|default:"—" }}</td>
-          </tr>
-        {% empty %}
-          <tr><td colspan="5" class="text-center text-muted py-4">Ce stage n'a pas été renouvelé.</td></tr>
-        {% endfor %}
-        </tbody>
-      </table>
-    </div></div>
+  <div class="fiche-actions">
+    <a class="btn btn-outline-secondary" href="{% url 'personnel:stagiaire_liste' %}"><i class="bi bi-arrow-left"></i> Liste</a>
+    {% if peut_gerer %}
+      <a class="btn btn-outline-primary" href="{% url 'personnel:stagiaire_modification' stagiaire.pk %}"><i class="bi bi-pencil"></i> Modifier</a>
+      <button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#modalRenouveler"><i class="bi bi-arrow-repeat"></i> Renouveler le stage</button>
+    {% endif %}
   </div>
 </div>
 
-{% if user.peut_modifier %}
+<div class="row g-3">
+  <div class="col-lg-4">
+    <div class="card h-100">
+      <div class="card-header">Informations</div>
+      <div class="card-body">
+        <dl class="info-liste mb-0">
+          <dt>Adresse e-mail</dt><dd>{{ stagiaire.email }}</dd>
+          <dt>Établissement</dt><dd>{{ stagiaire.etablissement }}</dd>
+          <dt>Service d'affectation</dt><dd>{{ stagiaire.service }}</dd>
+          <dt>Durée initiale</dt><dd>{{ stagiaire.get_duree_mois_display }}</dd>
+          <dt>Ajouté par</dt><dd>{% if stagiaire.cree_par %}{{ stagiaire.cree_par.prenom }} {{ stagiaire.cree_par.nom }}{% else %}—{% endif %}</dd>
+        </dl>
+      </div>
+      {% if peut_gerer %}
+      <div class="card-footer bg-white">
+        <form method="post" action="{% url 'personnel:stagiaire_statut' stagiaire.pk %}">{% csrf_token %}
+          {% if stagiaire.statut == 'ACTIF' %}
+            <button class="btn btn-sm btn-outline-danger" type="submit"
+                    data-confirm="La fiche de {{ stagiaire.nom_complet }} sera désactivée. Son historique est conservé."
+                    data-confirm-titre="Désactiver la fiche" data-confirm-bouton="Désactiver">
+              <i class="bi bi-person-dash"></i> Désactiver</button>
+          {% else %}
+            <button class="btn btn-sm btn-outline-success" type="submit"><i class="bi bi-person-check"></i> Réactiver</button>
+          {% endif %}
+        </form>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="card mb-3">
+      <div class="card-header">Avancement du stage</div>
+      <div class="card-body">
+        {% include "partials/progression.html" with valeur=stagiaire.progression texte=stagiaire.texte_progression couleur=stagiaire.couleur_progression grande=True %}
+        <div class="d-flex justify-content-between small text-muted mt-2">
+          <span>Début : {{ stagiaire.date_debut|date:"d/m/Y" }}</span>
+          <span>Fin : {{ stagiaire.date_fin|date:"d/m/Y" }}</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">Chronologie</div>
+      <div class="card-body">
+        <ol class="chronologie">
+          <li>
+            <span class="chrono-point"></span>
+            <div class="chrono-titre">Début du stage · {{ stagiaire.date_debut|date:"d/m/Y" }}</div>
+            <div class="chrono-meta">Durée initiale : {{ stagiaire.get_duree_mois_display }}{% if stagiaire.cree_par %} · ajouté par {{ stagiaire.cree_par.prenom }} {{ stagiaire.cree_par.nom }}{% endif %}</div>
+          </li>
+          {% for r in renouvellements %}
+          <li>
+            <span class="chrono-point ambre"></span>
+            <div class="chrono-titre">Renouvellement de {{ r.get_duree_mois_display }}</div>
+            <div class="chrono-meta">Du {{ r.date_debut|date:"d/m/Y" }} au {{ r.date_fin|date:"d/m/Y" }}{% if r.motif %} · {{ r.motif }}{% endif %}{% if r.valide_par %} · validé par {{ r.valide_par.prenom }} {{ r.valide_par.nom }}{% endif %}</div>
+          </li>
+          {% endfor %}
+          <li>
+            <span class="chrono-point {% if stagiaire.situation == 'Terminé' %}gris{% else %}bleu{% endif %}"></span>
+            <div class="chrono-titre">{% if stagiaire.situation == 'Terminé' %}Stage terminé{% else %}Fin prévue du stage{% endif %} · {{ stagiaire.date_fin|date:"d/m/Y" }}</div>
+          </li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if peut_gerer %}
 <div class="modal fade" id="modalRenouveler" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog"><div class="modal-content">
+  <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
     <form method="post" action="{% url 'personnel:stagiaire_renouveler' stagiaire.pk %}">{% csrf_token %}
-      <div class="modal-header"><h5 class="modal-title">Renouveler le stage</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-header border-0 pb-0"><h5 class="modal-title">Renouveler le stage</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
       <div class="modal-body">
         <p class="small text-muted">Le renouvellement commence le lendemain de la fin actuelle ({{ stagiaire.date_fin|date:"d/m/Y" }}).</p>
         <label class="form-label" for="duree_mois">Durée</label>
@@ -79,7 +109,7 @@
         <label class="form-label" for="motif">Motif (facultatif)</label>
         <textarea class="form-control" name="motif" id="motif" rows="2"></textarea>
       </div>
-      <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annuler</button><button type="submit" class="btn btn-primary">Renouveler</button></div>
+      <div class="modal-footer border-0 pt-0"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annuler</button><button type="submit" class="btn btn-primary">Renouveler</button></div>
     </form>
   </div></div>
 </div>

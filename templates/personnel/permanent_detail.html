@@ -1,40 +1,87 @@
 {% extends "base.html" %}
 {% block titre %}{{ personne.nom_complet }}{% endblock %}
-{% block titre_page %}{{ personne.nom|upper }} {{ personne.prenom }}{% endblock %}
-{% block sous_titre %}
-  <p class="sous-titre">Personnel permanent ·
-    <span class="badge-statut {% if personne.statut == 'ACTIF' %}badge-actif{% else %}badge-inactif{% endif %}">{{ personne.get_statut_display }}</span></p>
+{% block titre_page %}{% endblock %}
+{% block fil %}
+<nav class="fil" aria-label="Fil d'Ariane"><ol class="breadcrumb">
+  <li class="breadcrumb-item"><a href="{% url 'accueil' %}"><i class="bi bi-house-door"></i></a></li>
+  <li class="breadcrumb-item"><a href="{% url 'personnel:permanent_liste' %}">Personnel permanent</a></li>
+  <li class="breadcrumb-item active" aria-current="page">{{ personne.nom_complet }}</li>
+</ol></nav>
 {% endblock %}
-{% block actions %}
-  <a class="btn btn-outline-secondary" href="{% url 'personnel:permanent_liste' %}"><i class="bi bi-arrow-left"></i> Liste</a>
-  {% if user.peut_modifier %}
-    <a class="btn btn-outline-primary" href="{% url 'personnel:permanent_modification' personne.pk %}"><i class="bi bi-pencil"></i> Modifier</a>
-  {% endif %}
-{% endblock %}
+
 {% block contenu %}
-<div class="card" style="max-width:720px">
-  <div class="card-header">Informations</div>
-  <div class="card-body">
-    <dl class="row mb-0">
-      <dt class="col-sm-4">Matricule</dt><dd class="col-sm-8">{{ personne.matricule }}</dd>
-      <dt class="col-sm-4">E-mail</dt><dd class="col-sm-8">{{ personne.email|default:"—" }}</dd>
-      <dt class="col-sm-4">Fonction</dt><dd class="col-sm-8">{{ personne.fonction|default:"—" }}</dd>
-      <dt class="col-sm-4">Service</dt><dd class="col-sm-8">{{ personne.service }}</dd>
-      <dt class="col-sm-4">Compte de connexion</dt>
-      <dd class="col-sm-8">{% if personne.utilisateur %}{{ personne.utilisateur.email }} · {{ personne.utilisateur.get_role_display }}{% else %}<span class="text-muted">Aucun compte</span>{% endif %}</dd>
-      <dt class="col-sm-4">Enregistré le</dt><dd class="col-sm-8">{{ personne.date_creation|date:"d/m/Y" }}</dd>
-    </dl>
+<div class="fiche-entete">
+  <span class="avatar avatar-xl">{{ personne.prenom|slice:":1"|upper }}{{ personne.nom|slice:":1"|upper }}</span>
+  <div>
+    <h1>{{ personne.nom|upper }} {{ personne.prenom }}</h1>
+    <p class="fiche-sous">{% if personne.fonction %}{{ personne.fonction }} · {% endif %}{{ personne.service }}</p>
+    <span class="badge-statut badge-encours">Matricule {{ personne.matricule }}</span>
+    <span class="badge-statut {% if personne.statut == 'ACTIF' %}badge-actif{% else %}badge-inactif{% endif %}">{{ personne.get_statut_display }}</span>
   </div>
-  {% if user.peut_modifier %}
-  <div class="card-footer bg-white">
-    <form method="post" action="{% url 'personnel:permanent_statut' personne.pk %}">{% csrf_token %}
-      {% if personne.statut == 'ACTIF' %}
-        <button class="btn btn-sm btn-outline-danger" type="submit" data-confirm="Désactiver {{ personne.nom_complet }} ? Son accès à la plateforme sera aussi bloqué."><i class="bi bi-person-dash"></i> Désactiver</button>
-      {% else %}
-        <button class="btn btn-sm btn-outline-success" type="submit"><i class="bi bi-person-check"></i> Réactiver</button>
+  <div class="fiche-actions">
+    <a class="btn btn-outline-secondary" href="{% url 'personnel:permanent_liste' %}"><i class="bi bi-arrow-left"></i> Liste</a>
+    {% if user.peut_modifier %}<a class="btn btn-outline-primary" href="{% url 'personnel:permanent_modification' personne.pk %}"><i class="bi bi-pencil"></i> Modifier</a>{% endif %}
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header">Informations</div>
+      <div class="card-body">
+        <dl class="info-liste mb-0">
+          <dt>Matricule</dt><dd>{{ personne.matricule }}</dd>
+          <dt>Adresse e-mail</dt><dd>{{ personne.email|default:"—" }}</dd>
+          <dt>Fonction</dt><dd>{{ personne.fonction|default:"—" }}</dd>
+          <dt>Service d'affectation</dt><dd>{{ personne.service }}</dd>
+          <dt>Enregistré le</dt><dd>{{ personne.date_creation|date:"d/m/Y" }}</dd>
+        </dl>
+      </div>
+      {% if user.peut_modifier %}
+      <div class="card-footer bg-white">
+        <form method="post" action="{% url 'personnel:permanent_statut' personne.pk %}">{% csrf_token %}
+          {% if personne.statut == 'ACTIF' %}
+            <button class="btn btn-sm btn-outline-danger" type="submit"
+                    data-confirm="La fiche de {{ personne.nom_complet }} sera désactivée et son accès à la plateforme sera bloqué."
+                    data-confirm-titre="Désactiver la fiche" data-confirm-bouton="Désactiver">
+              <i class="bi bi-person-dash"></i> Désactiver</button>
+          {% else %}
+            <button class="btn btn-sm btn-outline-success" type="submit"><i class="bi bi-person-check"></i> Réactiver</button>
+          {% endif %}
+        </form>
+      </div>
       {% endif %}
-    </form>
+    </div>
   </div>
-  {% endif %}
+
+  <div class="col-lg-6">
+    <div class="card mb-3">
+      <div class="card-header">Compte de connexion</div>
+      <div class="card-body">
+        {% if personne.utilisateur %}
+        <dl class="info-liste mb-0">
+          <dt>État</dt>
+          <dd>{% if personne.utilisateur.en_attente %}<span class="badge-statut badge-avenir">En attente de validation</span>
+              {% elif personne.utilisateur.is_active %}<span class="badge-statut badge-actif">Actif</span>
+              {% else %}<span class="badge-statut badge-inactif">Bloqué</span>{% endif %}</dd>
+          <dt>Rôle</dt><dd>{{ personne.utilisateur.get_role_display }}</dd>
+          <dt>Dernière connexion</dt><dd>{{ personne.utilisateur.last_login|date:"d/m/Y à H:i"|default:"—" }}</dd>
+        </dl>
+        {% else %}
+          {% include "partials/vide.html" with icone="bi-person-slash" titre="Aucun compte" texte="Cette personne n'a pas encore créé son compte." %}
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">Services dirigés</div>
+      <div class="card-body">
+        {% with services=personne.services_diriges.all %}
+          {% if services %}{% for s in services %}<span class="badge-statut badge-actif">{{ s.nom }}</span> {% endfor %}
+          {% else %}<span class="text-muted small">Ne dirige aucun service.</span>{% endif %}
+        {% endwith %}
+      </div>
+    </div>
+  </div>
 </div>
 {% endblock %}

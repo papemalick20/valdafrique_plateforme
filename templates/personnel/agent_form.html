@@ -1,10 +1,18 @@
 {% extends "base.html" %}{% load crispy_forms_filters %}
 {% block titre %}{% if object %}Modifier{% else %}Nouvel agent{% endif %}{% endblock %}
 {% block titre_page %}{% if object %}Modifier {{ object.nom_complet }}{% else %}Nouvel agent{% endif %}{% endblock %}
+{% block fil %}
+<nav class="fil" aria-label="Fil d'Ariane"><ol class="breadcrumb">
+  <li class="breadcrumb-item"><a href="{% url 'accueil' %}"><i class="bi bi-house-door"></i></a></li>
+  <li class="breadcrumb-item"><a href="{% url 'personnel:agent_liste' %}">Journaliers et prestataires</a></li>
+  {% if object %}<li class="breadcrumb-item"><a href="{% url 'personnel:agent_detail' object.pk %}">{{ object.nom_complet }}</a></li>{% endif %}
+  <li class="breadcrumb-item active" aria-current="page">{% if object %}Modifier{% else %}Nouvel agent{% endif %}</li>
+</ol></nav>
+{% endblock %}
 {% block contenu %}
-<div class="card"><div class="card-body p-4">
+<div class="card form-card"><div class="card-body p-4 p-lg-5">
   {% if not object %}
-  <div class="alert alert-info"><i class="bi bi-info-circle me-2"></i>Seul <strong>la</strong> Production, le Magasin, le Laboratoire et la Maintenance peuvent accueillir des journaliers..</div>
+  <div class="alert alert-info"><i class="bi bi-info-circle me-2"></i>Un <strong>journalier</strong> reçoit automatiquement un premier contrat de 4 jours à partir de la date de début. Seuls les services qui accueillent des journaliers sont proposés.</div>
   {% endif %}
   <form method="post" novalidate>{% csrf_token %}
     {% if form.non_field_errors %}
@@ -13,8 +21,8 @@
     <div class="form-2col" style="--lignes: 4">
       {% for champ in form %}{{ champ|as_crispy_field }}{% endfor %}
     </div>
-    <div class="d-flex gap-2 mt-2">
-      <button class="btn btn-primary" type="submit">Enregistrer</button>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit"><i class="bi bi-check2 me-1"></i>Enregistrer</button>
       <a class="btn btn-outline-secondary" href="{% if object %}{% url 'personnel:agent_detail' object.pk %}{% else %}{% url 'personnel:agent_liste' %}{% endif %}">Annuler</a>
     </div>
   </form>

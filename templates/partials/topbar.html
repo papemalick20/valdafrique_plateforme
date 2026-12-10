@@ -4,28 +4,47 @@
   </button>
   <div class="topbar-title d-none d-md-block">Plateforme de gestion des personnels</div>
 
-  <div class="ms-auto dropdown">
-    <button class="user-chip" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-      <span class="avatar">{{ user.prenom|slice:":1"|upper }}{{ user.nom|slice:":1"|upper }}</span>
-      <span class="d-none d-sm-block text-start">
-        <strong>{{ user.prenom }} {{ user.nom }}</strong>
-        <small>{{ user.get_role_display }}</small>
-      </span>
-      <i class="bi bi-chevron-down small text-muted"></i>
-    </button>
-    <ul class="dropdown-menu dropdown-menu-end shadow-sm">
-      <li><a class="dropdown-item" href="{% url 'profil' %}"><i class="bi bi-person-circle me-2"></i>Mon profil</a></li>
-      <li><h6 class="dropdown-header">{{ user.email }}</h6></li>
-      <li><a class="dropdown-item" href="{% url 'changer_mot_de_passe' %}"><i class="bi bi-key me-2"></i>Changer mon mot de passe</a></li>
-      {% if user.est_administrateur %}
-        <li><a class="dropdown-item" href="{% url 'admin:index' %}"><i class="bi bi-gear me-2"></i>Administration</a></li>
-      {% endif %}
-      <li><hr class="dropdown-divider"></li>
-      <li>
-        <form method="post" action="{% url 'deconnexion' %}">{% csrf_token %}
-          <button class="dropdown-item text-danger" type="submit"><i class="bi bi-box-arrow-right me-2"></i>Se déconnecter</button>
-        </form>
-      </li>
-    </ul>
+  <div class="ms-auto d-flex align-items-center gap-1">
+    <div class="dropdown">
+      <button class="cloche" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Notifications">
+        <i class="bi bi-bell"></i>{% if nb_notifications %}<span class="cloche-compteur">{{ nb_notifications }}</span>{% endif %}
+      </button>
+      <div class="dropdown-menu dropdown-menu-end shadow-sm notifications">
+        <h6 class="dropdown-header">Notifications</h6>
+        {% for n in notifications %}
+          <a class="dropdown-item notification" href="{{ n.url }}">
+            <span class="stat-icon {{ n.couleur }} notification-icone"><i class="bi {{ n.icone }}"></i></span>
+            <span>{{ n.texte }}</span>
+          </a>
+        {% empty %}
+          <div class="text-center text-muted small py-4"><i class="bi bi-check2-circle fs-4 d-block mb-1"></i>Rien à signaler</div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="dropdown">
+      <button class="user-chip" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+        <span class="avatar">{{ user.prenom|slice:":1"|upper }}{{ user.nom|slice:":1"|upper }}</span>
+        <span class="d-none d-sm-block text-start">
+          <strong>{{ user.prenom }} {{ user.nom }}</strong>
+          <small>{{ user.get_role_display }}</small>
+        </span>
+        <i class="bi bi-chevron-down small text-muted"></i>
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+        <li><a class="dropdown-item" href="{% url 'profil' %}"><i class="bi bi-person-circle me-2"></i>Mon profil</a></li>
+        <li><h6 class="dropdown-header">{{ user.email }}</h6></li>
+        <li><a class="dropdown-item" href="{% url 'changer_mot_de_passe' %}"><i class="bi bi-key me-2"></i>Changer mon mot de passe</a></li>
+        {% if user.est_administrateur %}
+          <li><a class="dropdown-item" href="{% url 'admin:index' %}"><i class="bi bi-gear me-2"></i>Administration</a></li>
+        {% endif %}
+        <li><hr class="dropdown-divider"></li>
+        <li>
+          <form method="post" action="{% url 'deconnexion' %}">{% csrf_token %}
+            <button class="dropdown-item text-danger" type="submit"><i class="bi bi-box-arrow-right me-2"></i>Se déconnecter</button>
+          </form>
+        </li>
+      </ul>
+    </div>
   </div>
 </header>

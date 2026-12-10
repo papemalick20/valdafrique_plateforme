@@ -26,16 +26,19 @@
     <tbody>
     {% for s in object_list %}
       <tr>
-        <td><a class="fw-semibold text-decoration-none" href="{% url 'personnel:stagiaire_detail' s.pk %}">{{ s.nom|upper }} {{ s.prenom }}</a><div class="small text-muted">{{ s.email }}</div></td>
+        <td>{% url 'personnel:stagiaire_detail' s.pk as fiche_url %}{% include "partials/identite.html" with nom=s.nom prenom=s.prenom sous=s.email url=fiche_url %}</td>
         <td>{{ s.etablissement }}</td>
         <td>{{ s.service }}</td>
         <td>{{ s.get_duree_mois_display }}</td>
-        <td>{{ s.date_debut|date:"d/m/Y" }} → {{ s.date_fin|date:"d/m/Y" }}</td>
+        <td>
+          <div class="text-nowrap small">{{ s.date_debut|date:"d/m/Y" }} → {{ s.date_fin|date:"d/m/Y" }}</div>
+          {% include "partials/progression.html" with valeur=s.progression texte=s.texte_progression couleur=s.couleur_progression %}
+        </td>
         <td><span class="badge-statut {% if s.situation == 'En cours' %}badge-encours{% elif s.situation == 'Terminé' %}badge-termine{% else %}badge-avenir{% endif %}">{{ s.situation }}</span></td>
         <td><span class="badge-statut {% if s.statut == 'ACTIF' %}badge-actif{% else %}badge-inactif{% endif %}">{{ s.get_statut_display }}</span></td>
       </tr>
     {% empty %}
-      <tr><td colspan="7" class="text-center text-muted py-5">Aucun stagiaire ne correspond à votre recherche.</td></tr>
+      <tr><td colspan="7">{% include "partials/vide.html" with icone="bi-mortarboard" titre="Aucun stagiaire" texte="Modifiez vos critères de recherche ou ajoutez un stagiaire." %}</td></tr>
     {% endfor %}
     </tbody>
   </table>

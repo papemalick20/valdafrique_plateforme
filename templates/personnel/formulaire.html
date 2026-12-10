@@ -1,8 +1,16 @@
 {% extends "base.html" %}{% load crispy_forms_filters %}
 {% block titre %}{{ titre }}{% endblock %}
 {% block titre_page %}{{ titre }}{% endblock %}
+{% block fil %}
+<nav class="fil" aria-label="Fil d'Ariane"><ol class="breadcrumb">
+  <li class="breadcrumb-item"><a href="{% url 'accueil' %}"><i class="bi bi-house-door"></i></a></li>
+  <li class="breadcrumb-item"><a href="{{ url_liste }}">{{ section }}</a></li>
+  {% if object %}<li class="breadcrumb-item"><a href="{{ url_retour }}">{{ object.nom_complet }}</a></li>{% endif %}
+  <li class="breadcrumb-item active" aria-current="page">{% if object %}Modifier{% else %}Nouveau{% endif %}</li>
+</ol></nav>
+{% endblock %}
 {% block contenu %}
-<div class="card"><div class="card-body p-4">
+<div class="card form-card"><div class="card-body p-4 p-lg-5">
   {% if aide %}<div class="alert alert-info"><i class="bi bi-info-circle me-2"></i>{{ aide }}</div>{% endif %}
   <form method="post" novalidate>{% csrf_token %}
     {% if form.non_field_errors %}
@@ -11,8 +19,8 @@
     <div class="form-2col" style="--lignes: {{ lignes }}">
       {% for champ in form %}{{ champ|as_crispy_field }}{% endfor %}
     </div>
-    <div class="d-flex gap-2 mt-2">
-      <button class="btn btn-primary" type="submit">Enregistrer</button>
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit"><i class="bi bi-check2 me-1"></i>Enregistrer</button>
       <a class="btn btn-outline-secondary" href="{{ url_retour }}">Annuler</a>
     </div>
   </form>

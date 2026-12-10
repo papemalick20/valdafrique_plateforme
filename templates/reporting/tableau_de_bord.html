@@ -1,50 +1,73 @@
 {% extends "base.html" %}
 {% block titre %}Tableau de bord{% endblock %}
-{% block titre_page %}Tableau de bord{% endblock %}
-{% block sous_titre %}<p class="sous-titre">Situation au {% now "d/m/Y" %}</p>{% endblock %}
-{% block actions %}<a class="btn btn-outline-primary" href="{% url 'reporting:rapport' %}"><i class="bi bi-bar-chart-line"></i> Rapports et filtres</a>{% endblock %}
+{% block titre_page %}{% endblock %}
 
 {% block contenu %}
+<div class="accueil-hero">
+  <div>
+    <h2>Bonjour, {{ user.prenom }}</h2>
+    <p>Situation au {% now "d/m/Y" %} · {{ user.get_role_display }}</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    {% if user.peut_ajouter_agents %}<a class="btn btn-light" href="{% url 'personnel:agent_creation' %}"><i class="bi bi-plus-lg"></i> Nouvel agent</a>{% endif %}
+    {% if user.peut_modifier %}<a class="btn btn-outline-light" href="{% url 'personnel:permanent_creation' %}"><i class="bi bi-person-plus"></i> Nouveau permanent</a>{% endif %}
+    <a class="btn btn-outline-light" href="{% url 'reporting:rapport' %}"><i class="bi bi-bar-chart-line"></i> Rapports</a>
+  </div>
+</div>
+
 {% if nb_comptes_en_attente %}
 <div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2">
   <span><i class="bi bi-person-plus me-2"></i><strong>{{ nb_comptes_en_attente }}</strong> demande{{ nb_comptes_en_attente|pluralize }} de compte en attente de validation.</span>
   <a class="btn btn-sm btn-warning" href="{% url 'comptes_a_valider' %}">Examiner</a>
 </div>
 {% endif %}
+{% include "contrats/_alerte.html" %}
+
 <div class="row g-3 mb-3">
   <div class="col-sm-6 col-xl-3"><div class="card stat-card"><div class="stat-icon"><i class="bi bi-people"></i></div>
-    <div><div class="stat-value">{{ kpi.effectif_total }}</div><div class="stat-label">Effectif total actif</div></div></div></div>
-  <div class="col-sm-6 col-xl-3"><div class="card stat-card"><div class="stat-icon"><i class="bi bi-person-check"></i></div>
+    <div><div class="stat-value">{{ kpi.effectif_total }}</div><div class="stat-label">Effectif actif total</div></div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="card stat-card"><div class="stat-icon bleu"><i class="bi bi-person-check"></i></div>
     <div><div class="stat-value">{{ kpi.journaliers_en_cours }}</div><div class="stat-label">Journaliers en cours</div></div></div></div>
-  <div class="col-sm-6 col-xl-3"><div class="card stat-card"><div class="stat-icon"><i class="bi bi-hourglass-split"></i></div>
-    <div><div class="stat-value">{{ kpi.expirent_bientot }}</div><div class="stat-label">Contrats qui expirent bientôt</div></div></div></div>
-  <div class="col-sm-6 col-xl-3"><div class="card stat-card"><div class="stat-icon"><i class="bi bi-clock-history"></i></div>
+  <div class="col-sm-6 col-xl-3"><div class="card stat-card"><div class="stat-icon ambre"><i class="bi bi-hourglass-split"></i></div>
+    <div><div class="stat-value">{{ kpi.expirent_bientot }}</div><div class="stat-label">Contrats à renouveler</div><div class="stat-hint">Fin aujourd'hui ou demain</div></div></div></div>
+  <div class="col-sm-6 col-xl-3"><div class="card stat-card"><div class="stat-icon violet"><i class="bi bi-clock-history"></i></div>
     <div><div class="stat-value">{{ kpi.heures_sup_mois|floatformat:"-2" }}</div><div class="stat-label">Heures sup. ce mois</div></div></div></div>
 </div>
 
 <div class="row g-3 mb-3">
   <div class="col-lg-5"><div class="card h-100"><div class="card-header">Répartition par type</div>
-    <div class="card-body"><div style="height:320px"><canvas id="graphiqueTypes"></canvas></div></div></div></div>
+    <div class="card-body">
+      <div style="height:230px"><canvas id="graphiqueTypes"></canvas></div>
+      <div class="mt-3">
+        <div class="legende-ligne"><span><span class="pastille" style="background:#1f6f4a"></span>Permanents</span><strong>{{ kpi.permanents }}</strong></div>
+        <div class="legende-ligne"><span><span class="pastille" style="background:#2563eb"></span>Journaliers</span><strong>{{ kpi.journaliers }}</strong></div>
+        <div class="legende-ligne"><span><span class="pastille" style="background:#d97706"></span>Prestataires</span><strong>{{ kpi.prestataires }}</strong></div>
+        <div class="legende-ligne"><span><span class="pastille" style="background:#7c3aed"></span>Stagiaires</span><strong>{{ kpi.stagiaires }}</strong></div>
+      </div>
+    </div></div></div>
   <div class="col-lg-7"><div class="card h-100"><div class="card-header">Effectif par service</div>
-    <div class="card-body"><div style="height:320px"><canvas id="graphiqueServices"></canvas></div></div></div></div>
+    <div class="card-body"><div style="height:380px"><canvas id="graphiqueServices"></canvas></div></div></div></div>
 </div>
 
 <div class="card">
-  <div class="card-header d-flex justify-content-between"><span>Contrats à renouveler (aujourd'hui ou demain)</span><span class="badge-statut badge-avenir">{{ kpi.expirent_bientot }}</span></div>
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <span>Contrats à renouveler (aujourd'hui ou demain)</span>
+    <span class="badge-statut badge-avenir">{{ kpi.expirent_bientot }}</span>
+  </div>
   <div class="table-responsive">
     <table class="table table-modern">
       <thead><tr><th>Agent</th><th>Service</th><th>Début</th><th>Fin</th><th></th></tr></thead>
       <tbody>
       {% for c in a_renouveler %}
         <tr>
-          <td class="fw-semibold">{{ c.agent.nom|upper }} {{ c.agent.prenom }}</td>
+          <td>{% url 'personnel:agent_detail' c.agent.pk as fiche_url %}{% include "partials/identite.html" with nom=c.agent.nom prenom=c.agent.prenom sous=c.agent.numero_piece url=fiche_url %}</td>
           <td>{{ c.agent.service }}</td>
           <td>{{ c.date_debut|date:"d/m/Y" }}</td>
           <td>{{ c.date_fin|date:"d/m/Y" }}</td>
           <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{% url 'personnel:agent_detail' c.agent.pk %}">Ouvrir</a></td>
         </tr>
       {% empty %}
-        <tr><td colspan="5" class="text-center text-muted py-4">Aucun contrat à renouveler pour le moment.</td></tr>
+        <tr><td colspan="5">{% include "partials/vide.html" with icone="bi-check2-circle" titre="Tout est à jour" texte="Aucun contrat ne se termine aujourd'hui ou demain." %}</td></tr>
       {% endfor %}
       </tbody>
     </table>
@@ -57,21 +80,26 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 <script>
   const donnees = JSON.parse(document.getElementById("donnees-graphiques").textContent);
-  const palette = ["#1f6f4a", "#2f8f63", "#6fcf97", "#b45309", "#546e7a"];
+  Chart.defaults.font.family = "Inter, system-ui, sans-serif";
+  Chart.defaults.color = "#6b7a72";
 
   new Chart(document.getElementById("graphiqueTypes"), {
     type: "doughnut",
-    data: { labels: donnees.types.labels, datasets: [{ data: donnees.types.valeurs, backgroundColor: palette }] },
-    options: { maintainAspectRatio: false, cutout: "62%", plugins: { legend: { position: "bottom" } } }
+    data: { labels: donnees.types.labels,
+            datasets: [{ data: donnees.types.valeurs, backgroundColor: ["#1f6f4a", "#2563eb", "#d97706", "#7c3aed"],
+                         borderWidth: 3, borderColor: "#fff", hoverOffset: 6 }] },
+    options: { maintainAspectRatio: false, cutout: "68%", plugins: { legend: { display: false } } }
   });
 
   new Chart(document.getElementById("graphiqueServices"), {
     type: "bar",
     data: { labels: donnees.services.labels,
-            datasets: [{ label: "Effectif", data: donnees.services.valeurs, backgroundColor: "#1f6f4a", borderRadius: 6 }] },
+            datasets: [{ label: "Effectif", data: donnees.services.valeurs,
+                         backgroundColor: "#1f6f4a", borderRadius: 6, barThickness: 16 }] },
     options: { indexAxis: "y", maintainAspectRatio: false,
                plugins: { legend: { display: false } },
-               scales: { x: { beginAtZero: true, ticks: { precision: 0 } } } }
+               scales: { x: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: "#eef2ef" } },
+                         y: { grid: { display: false } } } }
   });
 </script>
 {% endblock %}

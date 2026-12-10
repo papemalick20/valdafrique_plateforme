@@ -16,8 +16,8 @@ def _ignorer(resultat, message):
 
 
 def importer_permanents(lignes):
-    """Désactivé temporairement : n'importe ni ne crée de personnel permanent automatiquement."""
-    return {"crees": 0, "modifies": 0, "ignores": 0, "erreurs": []}
+    resultat = {"crees": 0, "modifies": 0, "ignores": 0, "erreurs": []}
+    services = {s.code.upper(): s for s in Service.objects.all()}
 
     for numero, ligne in enumerate(lignes, start=1):
         matricule = _texte(ligne.get("matricule"))

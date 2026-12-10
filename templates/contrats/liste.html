@@ -35,7 +35,7 @@
         <td>{{ c.agent.service }}</td>
         <td>{{ c.date_debut|date:"d/m/Y" }}</td>
         <td>{{ c.date_fin|date:"d/m/Y" }}</td>
-        <td>{{ c.nb_jours_effectues }}/{{ c.duree_jours }}</td>
+        <td>{% include "partials/progression.html" with valeur=c.progression_jours texte=c.texte_progression couleur=c.couleur_progression %}</td>
         <td>{{ c.nb_heures_sup|floatformat:"-2" }}</td>
         <td><span class="badge-statut {% if c.statut == 'En cours' %}badge-encours{% elif c.statut == 'Expiré' %}badge-expire{% else %}badge-avenir{% endif %}">{{ c.statut }}</span></td>
         <td class="text-end">

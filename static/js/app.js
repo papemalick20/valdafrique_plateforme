@@ -18,14 +18,41 @@
     setTimeout(() => bootstrap.Alert.getOrCreateInstance(alerte).close(), 6000);
   });
 
-  // --- Confirmation avant une action sensible : <button data-confirm="Êtes-vous sûr ?"> ---
+    // --- Confirmation par fenêtre : <button data-confirm="Message" data-confirm-titre="Titre"
+  //     data-confirm-bouton="Libellé" data-confirm-style="primary|danger"> ---
+  const fenetreConfirmation = document.getElementById("fenetreConfirmation");
+  let boutonEnAttente = null;
+
   document.addEventListener("click", (e) => {
     const cible = e.target.closest("[data-confirm]");
-    if (cible && !window.confirm(cible.dataset.confirm)) {
-      e.preventDefault();
-      e.stopPropagation();
+    if (!cible) return;
+    if (cible.dataset.confirme === "1") { delete cible.dataset.confirme; return; }   // déjà confirmé
+    e.preventDefault();
+    e.stopPropagation();
+    if (!fenetreConfirmation) {
+      if (window.confirm(cible.dataset.confirm)) { cible.dataset.confirme = "1"; cible.click(); }
+      return;
     }
+    boutonEnAttente = cible;
+    fenetreConfirmation.querySelector("[data-confirm-titre]").textContent =
+      cible.dataset.confirmTitre || "Confirmer l'action";
+    fenetreConfirmation.querySelector("[data-confirm-message]").textContent = cible.dataset.confirm;
+    const ok = fenetreConfirmation.querySelector("[data-confirm-ok]");
+    ok.textContent = cible.dataset.confirmBouton || "Confirmer";
+    ok.className = "btn " + (cible.dataset.confirmStyle === "primary" ? "btn-primary" : "btn-danger");
+    bootstrap.Modal.getOrCreateInstance(fenetreConfirmation).show();
   });
+
+  if (fenetreConfirmation) {
+    fenetreConfirmation.querySelector("[data-confirm-ok]").addEventListener("click", () => {
+      bootstrap.Modal.getInstance(fenetreConfirmation).hide();
+      if (boutonEnAttente) {
+        boutonEnAttente.dataset.confirme = "1";
+        boutonEnAttente.click();
+        boutonEnAttente = null;
+      }
+    });
+  }
 
   // --- Case « Afficher les mots de passe » sous les formulaires qui en contiennent ---
   document.querySelectorAll("form").forEach((form, index) => {
@@ -83,4 +110,6 @@
   );
   // --- Info-bulles Bootstrap ---
   document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach((el) => new bootstrap.Tooltip(el));
+    // --- Notifications (succès et informations) ---
+  document.querySelectorAll(".toast").forEach((el) => bootstrap.Toast.getOrCreateInstance(el).show());
 })();

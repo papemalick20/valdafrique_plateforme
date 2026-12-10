@@ -177,6 +177,41 @@ class Stagiaire(Personne):
             return "Terminé"
         return "En cours"
 
+    @property
+    def jours_restants(self):
+        if not self.date_fin:
+            return None
+        return max(0, (self.date_fin - timezone.localdate()).days)
+
+    @property
+    def progression(self):
+        """Part du stage déjà écoulée, de 0 à 100."""
+        if not (self.date_debut and self.date_fin):
+            return 0
+        total = (self.date_fin - self.date_debut).days + 1
+        ecoules = (timezone.localdate() - self.date_debut).days + 1
+        return max(0, min(100, round(100 * ecoules / total)))
+
+    @property
+    def texte_progression(self):
+        situation = self.situation
+        if situation == "Terminé":
+            return "Stage terminé"
+        if situation == "À venir":
+            return f"Commence le {self.date_debut:%d/%m/%Y}"
+        reste = self.jours_restants
+        if reste == 0:
+            return "Dernier jour"
+        return f"{reste} jour{'s' if reste > 1 else ''} restant{'s' if reste > 1 else ''}"
+
+    @property
+    def couleur_progression(self):
+        if self.situation == "Terminé":
+            return "gris"
+        if self.situation == "À venir":
+            return "bleu"
+        return "ambre" if (self.jours_restants or 0) <= 7 else "vert"
+
 
 class RenouvellementStage(models.Model):
     """Prolongation d'un stage : une ligne par renouvellement."""

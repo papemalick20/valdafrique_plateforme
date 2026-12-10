@@ -96,6 +96,19 @@ class ContratJournalier(models.Model):
             return "Expiré"
         return "En cours"
 
+    @property
+    def progression_jours(self):
+        duree = self.duree_jours
+        return min(100, round(100 * self.nb_jours_effectues / duree)) if duree else 0
+
+    @property
+    def texte_progression(self):
+        return f"{self.nb_jours_effectues}/{self.duree_jours} jours"
+
+    @property
+    def couleur_progression(self):
+        return {"Expiré": "gris", "À venir": "bleu"}.get(self.statut, "vert")
+
     def clean(self):
         if self.date_debut and not self.date_fin:
             self.date_fin = self.calculer_date_fin(self.date_debut)

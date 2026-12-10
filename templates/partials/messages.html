@@ -1,7 +1,19 @@
-{% for message in messages %}
-<div class="alert alert-{{ message.tags }} alert-dismissible fade show d-flex align-items-start" role="alert"{% if message.level < 30 %} data-autohide{% endif %}>
-  <i class="bi {% if message.level >= 40 %}bi-x-octagon-fill{% elif message.level >= 30 %}bi-exclamation-triangle-fill{% elif message.level >= 25 %}bi-check-circle-fill{% else %}bi-info-circle-fill{% endif %} me-2 mt-1"></i>
+{% if messages %}
+<div class="toast-container position-fixed top-0 end-0 p-3" style="z-index:2000; margin-top:64px">
+  {% for message in messages %}{% if message.level < 30 %}
+  <div class="toast toast-vd{% if message.level < 25 %} info{% endif %}" role="status" aria-live="polite" data-bs-delay="5000">
+    <div class="d-flex align-items-start">
+      <div class="toast-body"><i class="bi {% if message.level < 25 %}bi-info-circle-fill{% else %}bi-check-circle-fill{% endif %} me-2"></i>{{ message }}</div>
+      <button type="button" class="btn-close me-2 mt-2" data-bs-dismiss="toast" aria-label="Fermer"></button>
+    </div>
+  </div>
+  {% endif %}{% endfor %}
+</div>
+{% for message in messages %}{% if message.level >= 30 %}
+<div class="alert alert-{{ message.tags }} alert-dismissible fade show d-flex align-items-start" role="alert">
+  <i class="bi {% if message.level >= 40 %}bi-x-octagon-fill{% else %}bi-exclamation-triangle-fill{% endif %} me-2 mt-1"></i>
   <div>{{ message }}</div>
   <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fermer"></button>
 </div>
-{% endfor %}
+{% endif %}{% endfor %}
+{% endif %}

@@ -250,3 +250,29 @@ class ReinitialisationTests(TestCase):
         # Tant que le mot de passe n'est pas changé, tout renvoie vers la page de changement
         reponse = self.client.get(reverse("reporting:tableau_de_bord"))
         self.assertRedirects(reponse, reverse("changer_mot_de_passe"), fetch_redirect_response=False)
+
+class NotificationsTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.services = creer_services()
+        cls.admin = creer_utilisateur("admin@test.sn", Role.ADMINISTRATEUR, "A001")
+        cls.resp = creer_responsable(cls.services["PROD"], "M001", "resp.prod@test.sn")
+        Utilisateur.objects.create_user(
+            email="attente@test.sn", password="x", nom="Test", prenom="Attente", matricule="E900",
+            role=Role.CONSULTATION, is_active=False, en_attente=True,
+        )
+
+    def contexte(self, utilisateur):
+        self.client.force_login(utilisateur, backend=BACKEND)
+        return self.client.get(reverse("profil")).context
+
+    def test_l_administrateur_voit_les_demandes_de_compte(self):
+        contexte = self.contexte(self.admin)
+        self.assertEqual(contexte["nb_comptes_en_attente"], 1)
+        self.assertGreaterEqual(contexte["nb_notifications"], 1)
+        self.assertTrue(any("compte" in n["texte"] for n in contexte["notifications"]))
+
+    def test_le_responsable_ne_voit_pas_les_demandes_de_compte(self):
+        contexte = self.contexte(self.resp)
+        self.assertNotIn("nb_comptes_en_attente", contexte)
+        self.assertFalse(any("compte" in n["texte"] for n in contexte["notifications"]))

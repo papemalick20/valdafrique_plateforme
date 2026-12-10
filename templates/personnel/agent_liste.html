@@ -36,6 +36,7 @@
             {% if c %}
               {{ c.date_debut|date:"d/m" }} → {{ c.date_fin|date:"d/m/Y" }}
               <span class="badge-statut {% if c.statut == 'En cours' %}badge-encours{% elif c.statut == 'Expiré' %}badge-expire{% else %}badge-avenir{% endif %}">{{ c.statut }}</span>
+              {% include "partials/progression.html" with valeur=c.progression_jours texte=c.texte_progression couleur=c.couleur_progression %}
             {% elif agent.est_prestataire %}<span class="text-muted">Sans limite</span>
             {% else %}<span class="text-muted">—</span>{% endif %}
           {% endwith %}

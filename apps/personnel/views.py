@@ -40,6 +40,7 @@ class FormulaireMixin:
     template_name = "personnel/formulaire.html"
     titre_creation = ""
     aide = ""
+    section = ""
     lignes = 3
     nom_liste = ""
     nom_detail = ""
@@ -53,6 +54,8 @@ class FormulaireMixin:
             titre=f"Modifier {self.object.nom_complet}" if modification else self.titre_creation,
             aide="" if modification else self.aide,
             lignes=self.lignes,
+            section=self.section,
+            url_liste=reverse(f"personnel:{self.nom_liste}"),
             url_retour=(
                 reverse(f"personnel:{self.nom_detail}", args=[self.object.pk])
                 if modification else reverse(f"personnel:{self.nom_liste}")
@@ -272,6 +275,7 @@ class PermanentCreationView(EcritureMixin, FormulaireMixin, CreateView):
     nom_liste, nom_detail = "permanent_liste", "permanent_detail"
     action = AuditLog.Action.CREATION
     message = "La fiche a été créée."
+    section = "Personnel permanent"
 
     def form_valid(self, form):
         reponse = super().form_valid(form)
@@ -288,6 +292,7 @@ class PermanentModificationView(EcritureMixin, FormulaireMixin, UpdateView):
     model = PersonnelPermanent
     form_class = PersonnelPermanentForm
     nom_liste, nom_detail = "permanent_liste", "permanent_detail"
+    section = "Personnel permanent"
 
 
 @ecriture_requise
@@ -349,6 +354,7 @@ class StagiaireCreationView(StagiaireGestionMixin, StagiaireFormMixin, Formulair
     nom_liste, nom_detail = "stagiaire_liste", "stagiaire_detail"
     action = AuditLog.Action.CREATION
     message = "Le stagiaire a été enregistré."
+    section = "Stagiaires"
 
     def form_valid(self, form):
         form.instance.cree_par = self.request.user
@@ -360,6 +366,7 @@ class StagiaireModificationView(StagiaireGestionMixin, StagiaireFormMixin, Formu
     form_class = StagiaireForm
     lignes = 4
     nom_liste, nom_detail = "stagiaire_liste", "stagiaire_detail"
+    section = "Stagiaires"
 
 
 @login_required

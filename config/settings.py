@@ -79,7 +79,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "apps.accounts.context_processors.comptes_en_attente",
-                "apps.contrats.context_processors.alertes_contrats",
+                # "apps.contrats.context_processors.alertes_contrats",
             ],
         },
     },

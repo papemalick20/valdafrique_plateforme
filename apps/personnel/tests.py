@@ -12,7 +12,7 @@ from apps.contrats.models import ContratJournalier
 from .forms import AgentExterneForm
 from .models import AgentExterne, Stagiaire, calculer_fin_stage
 from .services import renouveler_stage
-
+from unittest.mock import patch, date, TestCase
 
 class StagiaireTests(TestCase):
     @classmethod
@@ -132,3 +132,36 @@ class RenouvellementDuStageParLeResponsableTests(TestCase):
         self.renouveler_par(self.resp_prod, duree="9")
         self.stagiaire.refresh_from_db()
         self.assertEqual(self.stagiaire.nb_renouvellements, 0)
+
+class ProgressionDuStageTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.services = creer_services()
+        cls.resp = creer_responsable(cls.services["PROD"], "M001", "resp.prod@test.sn")
+        cls.stagiaire = creer_stagiaire(cls.services["PROD"], cls.resp, "s1@test.sn")   # 5 nov. 2026 → 4 fév. 2027
+
+    def au(self, jour):
+        return patch("apps.personnel.models.timezone.localdate", return_value=jour)
+
+    def test_avant_le_debut(self):
+        with self.au(date(2026, 11, 1)):
+            self.assertEqual(self.stagiaire.progression, 0)
+            self.assertEqual(self.stagiaire.couleur_progression, "bleu")
+
+    def test_en_cours(self):
+        with self.au(date(2026, 12, 20)):
+            self.assertTrue(0 < self.stagiaire.progression < 100)
+            self.assertEqual(self.stagiaire.couleur_progression, "vert")
+
+    def test_la_semaine_de_la_fin_passe_en_orange(self):
+        with self.au(date(2027, 2, 1)):
+            self.assertEqual(self.stagiaire.couleur_progression, "ambre")
+            self.assertEqual(self.stagiaire.texte_progression, "3 jours restants")
+
+    def test_dernier_jour_et_stage_termine(self):
+        with self.au(date(2027, 2, 4)):
+            self.assertEqual(self.stagiaire.progression, 100)
+            self.assertEqual(self.stagiaire.texte_progression, "Dernier jour")
+        with self.au(date(2027, 2, 10)):
+            self.assertEqual(self.stagiaire.progression, 100)
+            self.assertEqual(self.stagiaire.couleur_progression, "gris")

@@ -1,0 +1,6 @@
+<div class="progression{% if grande %} grande{% endif %}" title="{{ texte }}">
+  <div class="progress" role="progressbar" aria-valuenow="{{ valeur }}" aria-valuemin="0" aria-valuemax="100">
+    <div class="progress-bar {{ couleur|default:'vert' }}" style="width: {{ valeur }}%"></div>
+  </div>
+  <span class="progression-texte">{{ texte }}</span>
+</div>
