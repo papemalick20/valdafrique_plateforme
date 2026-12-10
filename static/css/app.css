@@ -408,3 +408,10 @@ form.row[data-no-lock] .form-label {                   /* formulaires de filtres
 /* ---------- Fenêtres ---------- */
 .modal-content { border: 0; border-radius: 16px; box-shadow: 0 20px 50px rgba(16, 24, 20, .2); }
 .modal-title { font-weight: 700; font-size: 1.1rem; }
+.modal-backdrop {
+  z-index: 1050;
+}
+
+.modal {
+  z-index: 1060;
+}
