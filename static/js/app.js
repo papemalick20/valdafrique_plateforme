@@ -113,3 +113,11 @@
     // --- Notifications (succès et informations) ---
   document.querySelectorAll(".toast").forEach((el) => bootstrap.Toast.getOrCreateInstance(el).show());
 })();
+
+document.querySelectorAll('.topbar [data-bs-toggle="dropdown"]').forEach((btn) => {
+  btn.addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    bootstrap.Dropdown.getOrCreateInstance(btn).toggle();
+  });
+});
