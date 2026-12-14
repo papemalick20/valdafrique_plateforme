@@ -249,15 +249,26 @@ class PermanentListeView(PersonnelPermanentAccesMixin, GrilleMixin, FilterView):
     tris = {
         "nom": ("nom", "prenom"),
         "matricule": ("matricule",),
+        "sexe": ("sexe", "nom"),
+        "date_naissance": ("date_naissance", "nom"),
+        "lieu_naissance": ("lieu_naissance", "nom"),
+        "situation_familiale": ("situation_familiale", "nom"),
+        "nombre_enfants": ("nombre_enfants", "nom"),
+        "religion": ("religion__nom", "nom"),
         "fonction": ("fonction", "nom"),
         "service": ("service__nom", "nom"),
+        "grade": ("grade", "nom"),
+        "niveau": ("niveau", "nom"),
+        "type_remuneration": ("type_remuneration", "nom"),
+        "date_entree": ("date_entree", "nom"),
+        "date_fin_exoneration": ("date_fin_exoneration", "nom"),
+        "presence": ("presence", "nom"),
         "statut": ("statut", "nom"),
     }
 
     def get_queryset(self):
-        base = PersonnelPermanent.objects.select_related("service", "utilisateur")
+        base = PersonnelPermanent.objects.select_related("service", "utilisateur", "religion")
         return self.ordonner(base.exclude(utilisateur__en_attente=True))
-
 
 class PermanentDetailView(PersonnelPermanentAccesMixin, DetailView):
     model = PersonnelPermanent

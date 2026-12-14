@@ -22,20 +22,59 @@
 </div></div>
 {% include "partials/taille_page.html" %}
 <div class="card"><div class="table-responsive">
-  <table class="table table-modern">
-    <thead><tr>{% en_tete_tri "Nom" "nom" %}{% en_tete_tri "Matricule" "matricule" %}{% en_tete_tri "Fonction" "fonction" %}{% en_tete_tri "Service" "service" %}<th>Compte</th>{% en_tete_tri "Statut" "statut" %}</tr></thead>
+  <table class="table table-modern text-nowrap">
+    <thead>
+      <tr>
+        {% en_tete_tri "Nom" "nom" %}
+        {% en_tete_tri "Matricule" "matricule" %}
+        {% en_tete_tri "Sexe" "sexe" %}
+        {% en_tete_tri "Date de naissance" "date_naissance" %}
+        <th>Âge</th>
+        {% en_tete_tri "Lieu de naissance" "lieu_naissance" %}
+        {% en_tete_tri "Situation familiale" "situation_familiale" %}
+        {% en_tete_tri "Enfants" "nombre_enfants" %}
+        {% en_tete_tri "Religion" "religion" %}
+        {% en_tete_tri "Fonction" "fonction" %}
+        {% en_tete_tri "Service" "service" %}
+        {% en_tete_tri "Grade" "grade" %}
+        {% en_tete_tri "Niveau" "niveau" %}
+        {% en_tete_tri "Rémunération" "type_remuneration" %}
+        {% en_tete_tri "Date d'entrée" "date_entree" %}
+        {% en_tete_tri "Fin d'exonération" "date_fin_exoneration" %}
+        {% en_tete_tri "Présence" "presence" %}
+        <th>Carrière</th>
+        <th>E-mail</th>
+        <th>Compte</th>
+        {% en_tete_tri "Statut" "statut" %}
+      </tr>
+    </thead>
     <tbody>
     {% for p in object_list %}
       <tr>
         <td>{% url 'personnel:permanent_detail' p.pk as fiche_url %}{% include "partials/identite.html" with nom=p.nom prenom=p.prenom sous=p.fonction url=fiche_url %}</td>
         <td>{{ p.matricule }}</td>
+        <td>{{ p.get_sexe_display|default:"—" }}</td>
+        <td>{{ p.date_naissance|date:"d/m/Y"|default:"—" }}</td>
+        <td>{% if p.age is not None %}{{ p.age }} an{{ p.age|pluralize }}{% else %}—{% endif %}</td>
+        <td>{{ p.lieu_naissance|default:"—" }}</td>
+        <td>{{ p.get_situation_familiale_display|default:"—" }}</td>
+        <td>{{ p.nombre_enfants }}</td>
+        <td>{{ p.religion|default:"—" }}</td>
         <td>{{ p.fonction|default:"—" }}</td>
         <td>{{ p.service }}</td>
+        <td>{{ p.get_grade_display|default:"—" }}</td>
+        <td>{{ p.get_niveau_display|default:"—" }}</td>
+        <td>{{ p.get_type_remuneration_display|default:"—" }}</td>
+        <td>{{ p.date_entree|date:"d/m/Y"|default:"—" }}</td>
+        <td>{{ p.date_fin_exoneration|date:"d/m/Y"|default:"—" }}</td>
+        <td>{{ p.presence|default:"—" }}</td>
+        <td title="{{ p.carriere }}">{{ p.carriere|truncatechars:40|default:"—" }}</td>
+        <td>{{ p.email|default:"—" }}</td>
         <td>{% if p.utilisateur_id %}<span class="badge-statut badge-actif">{{ p.utilisateur.get_role_display }}</span>{% else %}<span class="text-muted">—</span>{% endif %}</td>
         <td><span class="badge-statut {% if p.statut == 'ACTIF' %}badge-actif{% else %}badge-inactif{% endif %}">{{ p.get_statut_display }}</span></td>
       </tr>
     {% empty %}
-      <tr><td colspan="6" class="text-center text-muted py-5">Aucune fiche ne correspond à votre recherche.</td></tr>
+      <tr><td colspan="21" class="text-center text-muted py-5">Aucune fiche ne correspond à votre recherche.</td></tr>
     {% endfor %}
     </tbody>
   </table>
