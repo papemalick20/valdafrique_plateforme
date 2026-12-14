@@ -1,0 +1,70 @@
+{% extends "base.html" %}{% load crispy_forms_filters %}
+{% block titre %}{{ titre }}{% endblock %}
+{% block titre_page %}{{ titre }}{% endblock %}
+{% block fil %}
+<nav class="fil" aria-label="Fil d'Ariane"><ol class="breadcrumb">
+  <li class="breadcrumb-item"><a href="{% url 'accueil' %}"><i class="bi bi-house-door"></i></a></li>
+  <li class="breadcrumb-item"><a href="{% url 'personnel:permanent_liste' %}">Personnel permanent</a></li>
+  {% if object %}<li class="breadcrumb-item"><a href="{{ url_retour }}">{{ object.nom_complet }}</a></li>{% endif %}
+  <li class="breadcrumb-item active" aria-current="page">{% if object %}Modifier{% else %}Nouveau{% endif %}</li>
+</ol></nav>
+{% endblock %}
+{% block contenu %}
+<form method="post" novalidate>{% csrf_token %}
+  {% if aide %}<div class="alert alert-info form-card"><i class="bi bi-info-circle me-2"></i>{{ aide }}</div>{% endif %}
+  {% if form.non_field_errors %}
+    <div class="alert alert-danger form-card">{% for erreur in form.non_field_errors %}{{ erreur }}<br>{% endfor %}</div>
+  {% endif %}
+  {% for titre_section, champs, lignes in form.sections_champs %}
+  <div class="card form-card mb-3">
+    <div class="card-header">{{ titre_section }}</div>
+    <div class="card-body p-4">
+      <div class="form-2col" style="--lignes: {{ lignes }}">{% for champ in champs %}{{ champ|as_crispy_field }}{% endfor %}</div>
+    </div>
+  </div>
+  {% endfor %}
+  <div class="form-actions form-card">
+    <button class="btn btn-primary" type="submit"><i class="bi bi-check2 me-1"></i>Enregistrer</button>
+    <a class="btn btn-outline-secondary" href="{{ url_retour }}">Annuler</a>
+  </div>
+</form>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const inputNaissance = document.getElementById("id_date_naissance");
+  if (!inputNaissance) return;
+
+  const badgeAge = document.createElement("div");
+  badgeAge.className = "form-text fw-semibold text-primary mt-1";
+  inputNaissance.parentNode.appendChild(badgeAge);
+
+  function calculerAge(valeur) {
+    if (!valeur) return null;
+    const parts = valeur.split("-");
+    if (parts.length !== 3) return null;
+    const annee = parseInt(parts[0], 10);
+    const mois = parseInt(parts[1], 10) - 1;
+    const jour = parseInt(parts[2], 10);
+    const naissance = new Date(annee, mois, jour);
+    if (isNaN(naissance.getTime())) return null;
+
+    const aujourdhui = new Date();
+    let age = aujourdhui.getFullYear() - naissance.getFullYear();
+    const diffMois = aujourdhui.getMonth() - naissance.getMonth();
+    if (diffMois < 0 || (diffMois === 0 && aujourdhui.getDate() < naissance.getDate())) {
+      age--;
+    }
+    return age >= 0 ? age : null;
+  }
+
+  function mettreAJourAge() {
+    const age = calculerAge(inputNaissance.value);
+    badgeAge.textContent = age !== null ? `Âge calculé : ${age} an${age > 1 ? "s" : ""}` : "";
+  }
+
+  inputNaissance.addEventListener("input", mettreAJourAge);
+  inputNaissance.addEventListener("change", mettreAJourAge);
+  mettreAJourAge();
+});
+</script>
+{% endblock %}

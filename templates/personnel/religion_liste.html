@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block titre %}Religions{% endblock %}
+{% block titre_page %}Religions{% endblock %}
+{% block sous_titre %}<p class="sous-titre">Liste de référence utilisée dans les fiches du personnel permanent. Donnée sensible : accès réservé à l'Administrateur et au RH.</p>{% endblock %}
+{% block actions %}<a class="btn btn-primary" href="{% url 'personnel:religion_creation' %}"><i class="bi bi-plus-lg"></i> Nouvelle religion</a>{% endblock %}
+{% block contenu %}
+<div class="card"><div class="table-responsive">
+  <table class="table table-modern">
+    <thead><tr><th>Religion</th><th>Personnel</th><th>État</th><th></th></tr></thead>
+    <tbody>
+    {% for r in religions %}
+      <tr>
+        <td class="fw-semibold">{{ r.nom }}</td>
+        <td>{{ r.effectif }}{% if r.effectif %} · <a class="small" href="{% url 'personnel:permanent_liste' %}?religion={{ r.pk }}">Voir la liste</a>{% endif %}</td>
+        <td><span class="badge-statut {% if r.actif %}badge-actif{% else %}badge-inactif{% endif %}">{% if r.actif %}Active{% else %}Désactivée{% endif %}</span></td>
+        <td class="text-end text-nowrap">
+          <a class="btn btn-sm btn-outline-primary" href="{% url 'personnel:religion_modification' r.pk %}"><i class="bi bi-pencil"></i> Modifier</a>
+          <form class="d-inline" method="post" action="{% url 'personnel:religion_actif' r.pk %}">{% csrf_token %}
+            <button class="btn btn-sm btn-outline-secondary" type="submit"
+                    data-confirm="{% if r.actif %}Cette religion ne sera plus proposée dans les formulaires ; les fiches existantes la conservent.{% else %}Cette religion sera de nouveau proposée dans les formulaires.{% endif %}"
+                    data-confirm-titre="{% if r.actif %}Désactiver{% else %}Activer{% endif %} « {{ r.nom }} »"
+                    data-confirm-bouton="{% if r.actif %}Désactiver{% else %}Activer{% endif %}" data-confirm-style="primary">
+              {% if r.actif %}Désactiver{% else %}Activer{% endif %}</button>
+          </form>
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="4">{% include "partials/vide.html" with icone="bi-journal-bookmark" titre="Aucune religion enregistrée" texte="Ajoutez-en une, ou lancez l'import du fichier d'effectif qui les crée automatiquement." %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div></div>
+<p class="small text-muted mt-3">{{ sans_religion }} fiche{{ sans_religion|pluralize }} sans religion renseignée.</p>
+{% endblock %}

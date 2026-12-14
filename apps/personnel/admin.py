@@ -2,6 +2,7 @@ from django.contrib import admin
 from simple_history.admin import SimpleHistoryAdmin
 
 from .models import AgentExterne, PersonnelPermanent,RenouvellementStage, Stagiaire
+from .models import Religion
 
 
 @admin.register(PersonnelPermanent)
@@ -35,3 +36,10 @@ class StagiaireAdmin(SimpleHistoryAdmin):
     search_fields = ("nom", "prenom", "email", "etablissement")
     readonly_fields = ("date_fin", "nb_renouvellements", "cree_par")
     inlines = [RenouvellementStageInline]
+
+
+@admin.register(Religion)
+class ReligionAdmin(SimpleHistoryAdmin):
+    list_display = ("nom", "actif", "date_creation")
+    list_filter = ("actif",)
+    search_fields = ("nom",)

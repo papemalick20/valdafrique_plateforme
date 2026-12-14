@@ -21,3 +21,5 @@ db.sqlite3
 # Tests et outils
 .pytest_cache/
 .ruff_cache/
+*.sql
+*.dump

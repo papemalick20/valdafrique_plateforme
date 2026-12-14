@@ -1,10 +1,11 @@
 from django import forms
 from django.utils import timezone
-
+from django.db.models import Q
 from apps.accounts.permissions import services_agents, services_stagiaires
 from apps.organisation.models import Service
 
-from .models import AgentExterne, PersonnelPermanent, Stagiaire
+from .models import AgentExterne, PersonnelPermanent, Stagiaire, Religion
+import math
 
 
 class AgentExterneForm(forms.ModelForm):
@@ -56,16 +57,57 @@ class AgentExterneForm(forms.ModelForm):
                     self.fields["service"].help_text = "Votre service."
 
 
+SECTIONS_PERMANENT = [
+    ("Identité", ["nom", "prenom", "sexe", "date_naissance", "lieu_naissance",
+                  "situation_familiale", "nombre_enfants", "religion"]),
+    ("Emploi", ["matricule", "fonction", "grade", "niveau", "service", "type_remuneration",
+                "date_entree", "date_fin_exoneration", "presence"]),
+    ("Contact et carrière", ["email", "carriere"]),
+]
+
+
 class PersonnelPermanentForm(forms.ModelForm):
     class Meta:
         model = PersonnelPermanent
-        fields = ["nom", "prenom", "matricule", "email", "fonction", "service"]
+        fields = [champ for _, champs in SECTIONS_PERMANENT for champ in champs]
+        labels = {"fonction": "Poste", "service": "Département / service"}
+        widgets = {
+            "date_naissance": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "date_entree": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "date_fin_exoneration": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "carriere": forms.Textarea(attrs={"rows": 3}),
+            'grade': forms.Select(attrs={'class': 'form-select'}),
+            'niveau': forms.Select(attrs={'class': 'form-select'}),
+        }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["email"].required = True
+        self.fields["email"].required = False            # seuls ceux qui ont un compte en ont besoin
+        self.fields["email"].help_text = "Nécessaire seulement pour que la personne puisse créer son compte."
         self.fields["service"].queryset = Service.objects.filter(actif=True).order_by("nom")
-        self.fields["service"].label = "Service d'affectation"
+        self.fields["religion"].queryset = Religion.objects.filter(
+            Q(actif=True) | Q(pk=self.instance.religion_id)
+        ).order_by("nom")
+
+    def sections_champs(self):
+        """[(titre, [champs], nombre de lignes)] pour l'affichage en sections."""
+        return [
+            (titre, [self[nom] for nom in noms], math.ceil(len(noms) / 2))
+            for titre, noms in SECTIONS_PERMANENT
+        ]
+
+
+class ReligionForm(forms.ModelForm):
+    class Meta:
+        model = Religion
+        fields = ["nom", "actif"]
+        labels = {"nom": "Religion", "actif": "Active"}
+
+    def clean_nom(self):
+        nom = (self.cleaned_data["nom"] or "").strip()
+        if Religion.objects.filter(nom__iexact=nom).exclude(pk=self.instance.pk).exists():
+            raise forms.ValidationError("Cette religion existe déjà.")
+        return nom
 
 
 class StagiaireForm(forms.ModelForm):

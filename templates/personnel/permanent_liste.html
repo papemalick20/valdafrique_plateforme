@@ -9,9 +9,11 @@
 <div class="card mb-3"><div class="card-body pb-1">
   <form method="get" class="row g-3 align-items-end" data-no-lock>
         {% include "partials/filtre_caches.html" %}
-    <div class="col-md-5">{{ filter.form.q|as_crispy_field }}</div>
-    <div class="col-md-3">{{ filter.form.service|as_crispy_field }}</div>
-    <div class="col-md-2">{{ filter.form.statut|as_crispy_field }}</div>
+    <div class="col-md-3">{{ filter.form.q|as_crispy_field }}</div>
+    <div class="col-md-2">{{ filter.form.service|as_crispy_field }}</div>
+    <div class="col-md-2">{{ filter.form.sexe|as_crispy_field }}</div>
+    {% if filter.form.religion %}<div class="col-md-2">{{ filter.form.religion|as_crispy_field }}</div>{% endif %}
+    <div class="col-md-1">{{ filter.form.statut|as_crispy_field }}</div>
     <div class="col-md-2 mb-3 d-flex gap-2">
       <button class="btn btn-primary flex-fill" type="submit"><i class="bi bi-search"></i></button>
       <a class="btn btn-outline-secondary flex-fill" href="{% url 'personnel:permanent_liste' %}" title="Réinitialiser"><i class="bi bi-x-lg"></i></a>

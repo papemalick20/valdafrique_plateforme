@@ -23,6 +23,11 @@
         <a class="nav-link {% if 'permanent' in vue %}active{% endif %}" href="{% url 'personnel:permanent_liste' %}">
           <i class="bi bi-person-vcard"></i> Personnel permanent
         </a>
+       {% if user.peut_modifier %}
+        <a class="nav-link {% if 'religion' in vue %}active{% endif %}" href="{% url 'personnel:religion_liste' %}">
+         <i class="bi bi-journal-bookmark"></i> Religions
+        </a>
+      {% endif %}
       {% endif %}
       {% if user.acces_agents %}
       <a class="nav-link {% if request.resolver_match.namespace == 'personnel' and 'agent' in vue %}active{% endif %}" href="{% url 'personnel:agent_liste' %}">

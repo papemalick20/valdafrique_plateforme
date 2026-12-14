@@ -6,6 +6,7 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
 from simple_history.models import HistoricalRecords
+from django.db.models.functions import Lower
 
 
 def ajouter_mois(jour, mois):
@@ -51,11 +52,104 @@ class Personne(models.Model):
         return f"{self.prenom} {self.nom}"
 
 
+class Sexe(models.TextChoices):
+    MASCULIN = "M", "Masculin"
+    FEMININ = "F", "Féminin"
+
+
+class SituationFamiliale(models.TextChoices):
+    CELIBATAIRE = "C", "Célibataire"
+    MARIE = "M", "Marié(e)"
+    DIVORCE = "D", "Divorcé(e)"
+    VEUF = "V", "Veuf(ve)"
+
+
+class Remuneration(models.TextChoices):
+    HORAIRE = "H", "Horaire"
+    MENSUEL = "M", "Mensuel"
+
+
+class Religion(models.Model):
+    """Liste des religions, gérée par l'Administrateur et le RH."""
+
+    nom = models.CharField("religion", max_length=100)
+    actif = models.BooleanField("active", default=True)
+    date_creation = models.DateTimeField("date de création", auto_now_add=True)
+    historique = HistoricalRecords()
+
+    class Meta:
+        verbose_name = "religion"
+        verbose_name_plural = "religions"
+        ordering = ["nom"]
+        constraints = [models.UniqueConstraint(Lower("nom"), name="religion_nom_unique")]
+
+    def __str__(self):
+        return self.nom
+    
 class PersonnelPermanent(Personne):
     """Employé de Valdafrique (directeur, RH, etc.)."""
+    GRADE_CHOICES = [
+    ('5ème', '5ème'),
+    ('6ème', '6ème'),
+    ('7ème', '7ème'),
+    ('8ème', '8ème'),
+    ('M1', 'M1'),
+    ('M2', 'M2'),
+    ('M3', 'M3'),
+    ('M4', 'M4'),
+    ('P1A', 'P1A'),
+    ('P1B', 'P1B'),
+    ('P2A', 'P2A'),
+ ]
+
+    NIVEAU_CHOICES = [
+        ('Niv. primaire', 'Niv. primaire'),
+        ('Cepe', 'CEPE'),
+        ('Niv. Bac', 'Niveau Bac'),
+        ('Bac +', 'Bac +'),
+        ('BTS', 'BTS'),
+        ('Master 2', 'Master 2'),
+        ('Doctorat', 'Doctorat'),
+    ]
 
     matricule = models.CharField("matricule", max_length=30, unique=True)
     fonction = models.CharField("fonction", max_length=150, blank=True)
+        # --- État civil ---
+    sexe = models.CharField("sexe", max_length=1, choices=Sexe.choices, blank=True)
+    date_naissance = models.DateField("date de naissance", null=True, blank=True)
+    lieu_naissance = models.CharField("lieu de naissance", max_length=150, blank=True)
+    situation_familiale = models.CharField(
+        "situation familiale", max_length=1, choices=SituationFamiliale.choices, blank=True
+    )
+    nombre_enfants = models.PositiveSmallIntegerField("nombre d'enfants", default=0)
+    religion = models.ForeignKey(
+        Religion, verbose_name="religion", on_delete=models.SET_NULL,
+        null=True, blank=True, related_name="personnels",
+    )
+
+    # --- Emploi ---
+    grade = models.CharField(
+    max_length=50,
+    choices=GRADE_CHOICES,
+    null=True,
+    blank=True,
+    verbose_name="Grade"
+)
+    niveau = models.CharField(
+        max_length=100,
+        choices=NIVEAU_CHOICES,
+        null=True,
+        blank=True,
+        verbose_name="Niveau"
+    )
+    type_remuneration = models.CharField(
+        "statut (horaire / mensuel)", max_length=1, choices=Remuneration.choices, blank=True
+    )
+    date_entree = models.DateField("date d'entrée", null=True, blank=True)
+    date_fin_exoneration = models.DateField("fin d'exonération", null=True, blank=True)
+    presence = models.CharField("présence", max_length=50, blank=True)
+    carriere = models.TextField("carrière", blank=True)
+
     email = models.EmailField("adresse e-mail professionnelle", unique=True, null=True, blank=True)
     utilisateur = models.OneToOneField(
         settings.AUTH_USER_MODEL,
@@ -73,10 +167,28 @@ class PersonnelPermanent(Personne):
 
     def __str__(self):
         return f"{self.nom_complet} ({self.matricule})"
-        def save(self, *args, **kwargs):
+
+    def save(self, *args, **kwargs):
         # Une adresse vide devient NULL (sinon deux fiches sans e-mail seraient en conflit)
-            self.email = (self.email or "").strip().lower() or None
-            super().save(*args, **kwargs)
+        self.email = (self.email or "").strip().lower() or None
+        super().save(*args, **kwargs)
+
+    @property
+    def age(self):
+        if not self.date_naissance:
+            return None
+        aujourdhui = timezone.localdate()
+        n = self.date_naissance
+        return aujourdhui.year - n.year - ((aujourdhui.month, aujourdhui.day) < (n.month, n.day))
+    
+    def clean(self):
+        aujourdhui = timezone.localdate()
+        if self.date_naissance and self.date_naissance > aujourdhui:
+            raise ValidationError({"date_naissance": "La date de naissance ne peut pas être dans le futur."})
+        if self.date_naissance and self.date_entree and self.date_entree < self.date_naissance:
+            raise ValidationError({"date_entree": "La date d'entrée précède la date de naissance."})
+        if self.date_entree and self.date_fin_exoneration and self.date_fin_exoneration < self.date_entree:
+            raise ValidationError({"date_fin_exoneration": "La fin d'exonération précède la date d'entrée."})
 
 
 class AgentExterne(Personne):

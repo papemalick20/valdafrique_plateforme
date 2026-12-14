@@ -16,3 +16,19 @@ def relier_compte_et_fiche(sender, instance, **kwargs):
     if reliees:
         from apps.accounts.roles import synchroniser_roles_responsables
         synchroniser_roles_responsables()
+
+@receiver(post_save, sender=PersonnelPermanent)
+def synchroniser_identite_du_compte(sender, instance, **kwargs):
+    """Le nom, le prénom et le matricule du compte suivent toujours ceux de la fiche."""
+    if not instance.utilisateur_id:
+        return
+    from django.contrib.auth import get_user_model
+
+    Compte = get_user_model()
+    valeurs = {"nom": instance.nom, "prenom": instance.prenom}
+    libre = not Compte.objects.filter(matricule__iexact=instance.matricule).exclude(
+        pk=instance.utilisateur_id
+    ).exists()
+    if instance.matricule and libre:
+        valeurs["matricule"] = instance.matricule
+    Compte.objects.filter(pk=instance.utilisateur_id).update(**valeurs)

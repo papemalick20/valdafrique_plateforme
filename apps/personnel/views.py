@@ -1,5 +1,4 @@
 from datetime import timedelta
-
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -10,7 +9,10 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 from django.views.generic import CreateView, DetailView, TemplateView, UpdateView
 from django_filters.views import FilterView
-
+from django.db.models import Count
+from django.views.generic import ListView
+from django.urls import reverse_lazy
+from .forms import ReligionForm
 from apps.accounts.models import Utilisateur
 from apps.accounts.permissions import (
     AgentsAccesMixin, EcritureMixin, LectureMixin, PersonnelPermanentAccesMixin,
@@ -27,7 +29,7 @@ from .forms import AgentExterneForm, PersonnelPermanentForm, StagiaireForm
 from .mixins import (
     AgentFormMixin, AgentGestionMixin, GrilleMixin, StagiaireFormMixin, StagiaireGestionMixin,
 )
-from .models import AgentExterne, PersonnelPermanent, Stagiaire, Statut
+from .models import AgentExterne, PersonnelPermanent, Stagiaire, Statut, Religion
 from .services import renouveler_stage
 
 
@@ -270,11 +272,14 @@ class PermanentCreationView(EcritureMixin, FormulaireMixin, CreateView):
     model = PersonnelPermanent
     form_class = PersonnelPermanentForm
     titre_creation = "Nouveau personnel permanent"
-    aide = ("Le matricule est attribué ici. La personne crée ensuite son compte avec cette adresse e-mail "
-            "(sans saisir de matricule) ; son matricule de connexion lui est envoyé à la validation.")
+    aide = ("Cette fiche fait partie de l'effectif. Renseignez l'adresse e-mail seulement si la personne doit "
+            "avoir un compte : elle créera alors son compte avec cette adresse, et son matricule lui sera "
+            "envoyé à la validation.")
     nom_liste, nom_detail = "permanent_liste", "permanent_detail"
     action = AuditLog.Action.CREATION
     message = "La fiche a été créée."
+    section = "Personnel permanent"
+    template_name = "personnel/permanent_form.html"
     section = "Personnel permanent"
 
     def form_valid(self, form):
@@ -292,6 +297,8 @@ class PermanentModificationView(EcritureMixin, FormulaireMixin, UpdateView):
     model = PersonnelPermanent
     form_class = PersonnelPermanentForm
     nom_liste, nom_detail = "permanent_liste", "permanent_detail"
+    section = "Personnel permanent"
+    template_name = "personnel/permanent_form.html"
     section = "Personnel permanent"
 
 
@@ -428,3 +435,61 @@ class MonEspaceView(LectureMixin, TemplateView):
             ).count(),
         )
         return contexte
+
+# =====================================================================
+# Religions (Administrateur et Agent RH)
+# =====================================================================
+
+class ReligionListeView(EcritureMixin, ListView):
+    model = Religion
+    template_name = "personnel/religion_liste.html"
+    context_object_name = "religions"
+
+    def get_queryset(self):
+        return Religion.objects.annotate(effectif=Count("personnels")).order_by("nom")
+
+    def get_context_data(self, **kwargs):
+        contexte = super().get_context_data(**kwargs)
+        contexte["sans_religion"] = PersonnelPermanent.objects.filter(religion__isnull=True).count()
+        return contexte
+
+
+class ReligionCreationView(EcritureMixin, CreateView):
+    model = Religion
+    form_class = ReligionForm
+    template_name = "personnel/religion_form.html"
+    success_url = reverse_lazy("personnel:religion_liste")
+
+    def form_valid(self, form):
+        reponse = super().form_valid(form)
+        enregistrer_action(AuditLog.Action.CREATION, self.request.user, self.object, request=self.request)
+        messages.success(self.request, f"La religion « {self.object.nom} » a été ajoutée.")
+        return reponse
+
+
+class ReligionModificationView(EcritureMixin, UpdateView):
+    model = Religion
+    form_class = ReligionForm
+    template_name = "personnel/religion_form.html"
+    success_url = reverse_lazy("personnel:religion_liste")
+
+    def form_valid(self, form):
+        reponse = super().form_valid(form)
+        enregistrer_action(AuditLog.Action.MODIFICATION, self.request.user, self.object, request=self.request)
+        messages.success(self.request, "La religion a été modifiée.")
+        return reponse
+
+
+@ecriture_requise
+@require_POST
+def religion_changer_actif(request, pk):
+    religion = get_object_or_404(Religion, pk=pk)
+    religion.actif = not religion.actif
+    religion.save()
+    etat = "activée" if religion.actif else "désactivée"
+    enregistrer_action(
+        AuditLog.Action.MODIFICATION, request.user, religion, request=request,
+        description=f"Religion « {religion.nom} » {etat}",
+    )
+    messages.success(request, f"La religion « {religion.nom} » est {etat}.")
+    return redirect("personnel:religion_liste")

@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% load crispy_forms_filters %}
+{% block titre %}Religion{% endblock %}
+{% block titre_page %}{% if object %}Modifier la religion{% else %}Nouvelle religion{% endif %}{% endblock %}
+{% block contenu %}
+<div class="card form-card" style="max-width:560px"><div class="card-body p-4">
+  <form method="post" novalidate>{% csrf_token %}
+    {% for champ in form %}{{ champ|as_crispy_field }}{% endfor %}
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit"><i class="bi bi-check2 me-1"></i>Enregistrer</button>
+      <a class="btn btn-outline-secondary" href="{% url 'personnel:religion_liste' %}">Annuler</a>
+    </div>
+  </form>
+</div></div>
+{% endblock %}
