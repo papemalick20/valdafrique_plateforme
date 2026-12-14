@@ -34,7 +34,7 @@ class ConnexionForm(AuthenticationForm):
 
     def clean(self):
         try:
-            return super().clean()
+            donnees = super().clean()
         except forms.ValidationError:
             identifiant = (self.cleaned_data.get("username") or "").strip()
             mot_de_passe = self.cleaned_data.get("password")
@@ -44,11 +44,20 @@ class ConnexionForm(AuthenticationForm):
                 if compte and compte.check_password(mot_de_passe):
                     raise forms.ValidationError(
                         "Votre demande de compte est en attente de validation par le service RH "
-                        "ou l'Administrateur.", code="en_attente",
+                        "ou l'Administrateur.",
+                        code="en_attente",
                     )
             raise
 
-
+        utilisateur = self.get_user()
+        if utilisateur and getattr(utilisateur, "en_attente", False):
+            raise forms.ValidationError(
+                "Votre demande de compte est en attente de validation par le service RH "
+                "ou l'Administrateur.",
+                code="en_attente",
+            )
+        return donnees
+    
 class InscriptionForm(forms.Form):
     nom = forms.CharField(label="Nom", max_length=100)
     prenom = forms.CharField(label="Prénom", max_length=100)

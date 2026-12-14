@@ -53,21 +53,27 @@ def creer_compte(request, donnees):
         else Utilisateur.Role.CONSULTATION
     )
     utilisateur = Utilisateur.objects.create_user(
-        email=email, password=donnees["password1"],
-        nom=donnees["nom"].strip(), prenom=donnees["prenom"].strip(),
-        matricule=fiche.matricule,          # attribué par l'Administrateur, jamais saisi ici
-        role=role, is_active=False, en_attente=True,
+        email=email,
+        password=donnees["password1"],
+        nom=donnees["nom"].strip(),
+        prenom=donnees["prenom"].strip(),
+        matricule=fiche.matricule,
+        role=role,
+        is_active=False,
+        en_attente=True,
     )
-    fiche.utilisateur = utilisateur
-    fiche.save(update_fields=["utilisateur", "date_modification"])
+    PersonnelPermanent.objects.filter(pk=fiche.pk).update(
+        utilisateur=utilisateur,
+    )
 
     enregistrer_action(
-        AuditLog.Action.CREATION, utilisateur, utilisateur, request=request,
+        AuditLog.Action.CREATION,
+        utilisateur,
+        utilisateur,
+        request=request,
         description="Demande de compte (en attente de validation)",
     )
     return None
-
-
 def notifier_validation(request, utilisateur):
     """Envoie le matricule de connexion. Retourne True si l'e-mail est parti."""
     lien = request.build_absolute_uri(reverse("connexion"))

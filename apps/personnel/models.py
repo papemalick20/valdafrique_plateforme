@@ -133,7 +133,8 @@ class PersonnelPermanent(Personne):
     choices=GRADE_CHOICES,
     null=True,
     blank=True,
-    verbose_name="Grade"
+    default="",
+    verbose_name="Grade",
 )
     niveau = models.CharField(
         max_length=100,

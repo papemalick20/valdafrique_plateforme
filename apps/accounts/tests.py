@@ -215,6 +215,16 @@ class CreationDeCompteTests(TestCase):
         self.assertFalse(Utilisateur.objects.filter(email="awa@test.sn").exists())
         self.assertTrue(PersonnelPermanent.objects.filter(matricule="E100").exists())
 
+    def test_un_compte_en_attente_ne_se_connecte_pas_meme_s_il_est_actif(self):
+        self.demander()
+        Utilisateur.objects.filter(email="awa@test.sn").update(is_active=True)   # cas anormal
+        self.connexion("E100")
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_le_nom_saisi_reste_visible_jusqu_a_la_validation(self):
+        self.demander(nom="Fal")                         # faute de frappe volontaire
+        self.assertEqual(Utilisateur.objects.get(email="awa@test.sn").nom, "Fal")
+
 
 class ReinitialisationTests(TestCase):
     @classmethod
@@ -251,6 +261,18 @@ class ReinitialisationTests(TestCase):
         reponse = self.client.get(reverse("reporting:tableau_de_bord"))
         self.assertRedirects(reponse, reverse("changer_mot_de_passe"), fetch_redirect_response=False)
 
+    def test_la_demande_apparait_chez_l_administrateur(self):
+        self.client.post(reverse("mot_de_passe_oublie"), {"identifiant": "C001"})
+        self.consultation.refresh_from_db()
+        self.assertIsNotNone(self.consultation.reinitialisation_demandee)
+        self.client.force_login(self.admin, backend=BACKEND)
+        self.assertIn(self.consultation.email, self.client.get(reverse("reinitialisations")).content.decode())
+
+    def test_le_mot_de_passe_temporaire_s_affiche_a_l_ecran(self):
+        self.client.force_login(self.admin, backend=BACKEND)
+        reponse = self.client.post(reverse("reinitialiser_compte", args=[self.consultation.pk]), follow=True)
+        self.assertIn("Mot de passe temporaire", reponse.content.decode())
+
 class NotificationsTests(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -276,3 +298,4 @@ class NotificationsTests(TestCase):
         contexte = self.contexte(self.resp)
         self.assertNotIn("nb_comptes_en_attente", contexte)
         self.assertFalse(any("compte" in n["texte"] for n in contexte["notifications"]))
+
