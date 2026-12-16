@@ -12,7 +12,7 @@ from apps.contrats.models import ContratJournalier
 from .forms import AgentExterneForm
 from .models import AgentExterne, Stagiaire, calculer_fin_stage, PersonnelPermanent, Religion
 from .services import renouveler_stage
-from unittest.mock import patch, date, TestCase
+from unittest.mock import patch
 
 class StagiaireTests(TestCase):
     @classmethod
@@ -173,7 +173,7 @@ ENTETES = ["N°", "Matricule", "NOMS ET PRENOMS", "DATE  NAISSANCE", "RELIGION",
 
 def ligne_effectif(matricule="E100", noms="DIOP Aminata", religion="Musulmane", dpt="PROD", poste="Technicienne"):
     return [1, matricule, noms, date(1990, 5, 12), religion, 36, "F", "Dakar", "Mariée", 2, poste,
-            "B2", dpt, "M", "BAC+2", date(2015, 3, 2), None, "Présente", "Recrutée en 2015"]
+            "M1", dpt, "M", "BTS", date(2015, 3, 2), None, "Présente", "Recrutée en 2015"]
 
 
 class SeparationNomPrenomTests(SimpleTestCase):

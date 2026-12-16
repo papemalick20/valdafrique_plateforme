@@ -21,6 +21,25 @@ CHAMPS = {
 }
 FORMATS_DATE = ("%d/%m/%Y", "%d-%m-%Y", "%Y-%m-%d", "%d/%m/%y", "%d.%m.%Y")
 
+NIVEAUX_VALIDES = {
+    "Niv. primaire",
+    "Cepe",
+    "Niv. Bac",
+    "Bac +",
+    "BTS",
+    "Master 2",
+    "Doctorat",
+}
+
+def lire_religion_nom(valeur):
+    t = normaliser(valeur)
+    if not t:
+        return ""
+    if t in ("m", "musulman", "musulmane"):
+        return "Musulmane"
+    if t in ("c", "chretien", "chretienne", "chretien_ne"):
+        return "Chrétienne"
+    return texte(valeur).capitalize()
 
 def normaliser(texte):
     """Minuscules, sans accents, mots séparés par « _ » : « DATE D'ENTRÉE » devient date_d_entree."""
@@ -106,6 +125,44 @@ def lire_remuneration(valeur):
     return ""
 
 
+def lire_niveau(valeur):
+    t = normaliser(valeur)
+    if not t:
+        return "Niv. Bac"
+    if t in ("niv_primaire", "primaire"):
+        return "Niv. primaire"
+    if t in (
+        "cepe",
+        "cepe_3e",
+        "3e",
+        "troisieme",
+        "niv_bfem",
+        "bfem",
+        "niv_secondaire",
+        "secondaire",
+    ):
+        return "Cepe"
+    if t in ("niv_bac", "bac"):
+        return "Niv. Bac"
+    if t.startswith("bac_") or t in (
+        "dut",
+        "dts",
+        "licence",
+        "master_1",
+        "ingenieur",
+        "commercial",
+        "c_ommercial",
+    ):
+        return "Bac +"
+    if t == "bts":
+        return "BTS"
+    if t == "master_2":
+        return "Master 2"
+    if t == "doctorat":
+        return "Doctorat"
+    return "Niv. Bac"
+
+
 def lire_fichier(chemin, onglet="Personnel"):
     """Lit un fichier .xls ou .xlsx et retourne la liste de ses lignes."""
     if chemin.lower().endswith(".xls"):
@@ -131,7 +188,7 @@ def lire_fichier(chemin, onglet="Personnel"):
     from openpyxl import load_workbook
 
     classeur = load_workbook(chemin, data_only=True, read_only=True)
-    feuille = classeur[onglet] if onglet in classeur.sheetnames else classeur.active
+    feuille = classeur[onglet] if onglet in classeur.sheet_names else classeur.active
     return [list(ligne) for ligne in feuille.iter_rows(values_only=True)]
 
 
@@ -205,25 +262,42 @@ def importer(donnees, service_defaut=None):
                 continue
 
         valeurs = {"nom": nom, "prenom": prenom}
-        for champ in ("lieu_naissance", "fonction", "grade", "niveau", "presence", "carriere"):
+        for champ in ("lieu_naissance", "fonction", "grade", "carriere"):
             valeurs[champ] = texte(ligne.get(champ))
+
+        presence_brute = texte(ligne.get("presence"))
+        valeurs["niveau"] = lire_niveau(ligne.get("niveau"))
+
         for champ in ("date_naissance", "date_entree", "date_fin_exoneration"):
             valeur, lisible = lire_date(ligne.get(champ))
             valeurs[champ] = valeur
             if not lisible:
                 alertes.append(f"date illisible ignorée ({champ})")
+
+        date_entree_effective = valeurs.get("date_entree") or (fiche.date_entree if fiche else None)
+        if date_entree_effective:
+            jours = max((date.today() - date_entree_effective).days, 0)
+            valeurs["presence"] = str(round(jours / 365.25, 2))
+        elif presence_brute:
+            try:
+                valeurs["presence"] = str(round(float(presence_brute.replace(",", ".")), 2))
+            except ValueError:
+                valeurs["presence"] = presence_brute
+
         for champ, lecteur in (("sexe", lire_sexe), ("situation_familiale", lire_situation),
                                ("type_remuneration", lire_remuneration)):
             valeurs[champ] = lecteur(ligne.get(champ))
-            if texte(ligne.get(champ)) and not valeurs[champ]:
+            if texte(ligne.get(champ)) and not valeurs[champ] and not (
+                champ == "type_remuneration" and normaliser(ligne.get(champ)) == "c"
+            ):
                 alertes.append(f"valeur non reconnue ignorée ({champ} : « {texte(ligne.get(champ))} »)")
         valeurs["nombre_enfants"] = lire_entier(ligne.get("nombre_enfants"))
 
-        nom_religion = texte(ligne.get("religion"))
+        nom_religion = lire_religion_nom(ligne.get("religion"))
         if nom_religion:
             cle = normaliser(nom_religion)
             if cle not in religions:
-                religions[cle] = Religion.objects.create(nom=nom_religion.strip().capitalize())
+                religions[cle] = Religion.objects.create(nom=nom_religion)
             valeurs["religion"] = religions[cle]
         if service is not None:
             valeurs["service"] = service

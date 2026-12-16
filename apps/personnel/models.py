@@ -7,7 +7,7 @@ from django.db import models
 from django.utils import timezone
 from simple_history.models import HistoricalRecords
 from django.db.models.functions import Lower
-
+from datetime import date
 
 def ajouter_mois(jour, mois):
     """Ajoute `mois` mois à une date (le jour est ramené à la fin du mois si besoin)."""
@@ -190,6 +190,25 @@ class PersonnelPermanent(Personne):
             raise ValidationError({"date_entree": "La date d'entrée précède la date de naissance."})
         if self.date_entree and self.date_fin_exoneration and self.date_fin_exoneration < self.date_entree:
             raise ValidationError({"date_fin_exoneration": "La fin d'exonération précède la date d'entrée."})
+
+    @property
+    def presence_calculee(self):
+        """Retourne l'ancienneté en années (arrondie à 2 décimales) à partir de date_entree."""
+        if self.date_entree:
+            jours = max((date.today() - self.date_entree).days, 0)
+            return round(jours / 365.25, 2)
+        if self.presence:
+            try:
+                return round(float(str(self.presence).replace(",", ".")), 2)
+            except ValueError:
+                return self.presence
+        return None
+
+    def save(self, *args, **kwargs):
+        if self.date_entree:
+            jours = max((date.today() - self.date_entree).days, 0)
+            self.presence = str(round(jours / 365.25, 2))
+        super().save(*args, **kwargs)
 
 
 class AgentExterne(Personne):

@@ -23,7 +23,8 @@ from apps.audit.models import AuditLog
 from apps.audit.services import enregistrer_action
 from apps.contrats.models import ContratJournalier
 from apps.contrats.services import creer_contrat, renouveler
-
+from apps.organisation.models import Service
+from apps.personnel.models import PersonnelPermanent, Religion
 from .filters import AgentExterneFilter, PersonnelPermanentFilter, StagiaireFilter
 from .forms import AgentExterneForm, PersonnelPermanentForm, StagiaireForm
 from .mixins import (
@@ -31,6 +32,13 @@ from .mixins import (
 )
 from .models import AgentExterne, PersonnelPermanent, Stagiaire, Statut, Religion
 from .services import renouveler_stage
+
+from django.http import Http404, HttpResponse
+from django.views import View
+
+from apps.audit.models import AuditLog
+from apps.audit.services import enregistrer_action
+from apps.reporting import exports
 
 
 # =====================================================================
@@ -269,6 +277,17 @@ class PermanentListeView(PersonnelPermanentAccesMixin, GrilleMixin, FilterView):
     def get_queryset(self):
         base = PersonnelPermanent.objects.select_related("service", "utilisateur", "religion")
         return self.ordonner(base.exclude(utilisateur__en_attente=True))
+    
+    def get_context_data(self, **kwargs):
+        contexte = super().get_context_data(**kwargs)
+        titre = "Personnel permanent"
+        religion_id = self.request.GET.get("religion")
+        if religion_id:
+            rel = Religion.objects.filter(pk=religion_id).first()
+            if rel:
+                titre = f"Personnel permanent {rel.nom.lower()}"
+        contexte["titre_page"] = titre
+        return contexte
 
 class PermanentDetailView(PersonnelPermanentAccesMixin, DetailView):
     model = PersonnelPermanent
@@ -504,3 +523,145 @@ def religion_changer_actif(request, pk):
     )
     messages.success(request, f"La religion « {religion.nom} » est {etat}.")
     return redirect("personnel:religion_liste")
+
+class PermanentExportView(PersonnelPermanentAccesMixin, GrilleMixin, View):
+    """Exporte la liste filtrée du personnel permanent en Excel ou PDF."""
+
+    tris = PermanentListeView.tris
+
+    def _queryset_filtre(self):
+        base = (
+            PersonnelPermanent.objects.select_related("service", "utilisateur", "religion")
+            .exclude(utilisateur__en_attente=True)
+        )
+        filtreset = PersonnelPermanentFilter(
+            self.request.GET,
+            queryset=base,
+            request=self.request,
+        )
+        qs = filtreset.qs
+
+        # Repli de sécurité si 'religion' est présent dans l'URL
+        religion_id = self.request.GET.get("religion")
+        if religion_id and "religion" not in filtreset.form.cleaned_data:
+            qs = qs.filter(religion_id=religion_id)
+
+        return self.ordonner(qs)
+
+    def _religion_selectionnee(self, queryset):
+        val = self.request.GET.get("religion")
+        if not val:
+            return None
+        if str(val).isdigit():
+            rel = Religion.objects.filter(pk=int(val)).first()
+            if rel:
+                return str(rel)
+        premier = queryset.filter(religion__isnull=False).first()
+        if premier and premier.religion:
+            return str(premier.religion)
+        return str(val)
+
+    def _service_selectionne(self, queryset):
+        val = self.request.GET.get("service")
+        if not val:
+            return None
+        if str(val).isdigit():
+            srv = Service.objects.filter(pk=int(val)).first()
+            if srv:
+                return str(srv)
+        premier = queryset.filter(service__isnull=False).first()
+        if premier and premier.service:
+            return str(premier.service)
+        return str(val)
+
+    def _titre_export(self, queryset):
+        nom_religion = self._religion_selectionnee(queryset)
+        if nom_religion:
+            return f"Personnel permanent — {nom_religion}"
+        return "Personnel permanent"
+
+    def _resume_criteres(self, queryset):
+        criteres = []
+        for cle, libelle in (
+            ("q", "Recherche"),
+            ("service", "Service"),
+            ("sexe", "Sexe"),
+            ("religion", "Religion"),
+            ("statut", "Statut"),
+        ):
+            val = self.request.GET.get(cle)
+            if not val:
+                continue
+            if cle == "religion":
+                criteres.append(("Religion", self._religion_selectionnee(queryset) or val))
+            elif cle == "service":
+                criteres.append(("Service", self._service_selectionne(queryset) or val))
+            else:
+                criteres.append((libelle, val))
+        return criteres if criteres else [("Filtre", "Tous les permanents")]
+
+    def get(self, request, format_fichier):
+        if format_fichier not in ("excel", "pdf"):
+            raise Http404()
+
+        queryset = self._queryset_filtre()
+
+        filtre_religion = bool(request.GET.get("religion"))
+
+        en_tetes = [
+            "Nom",
+            "Prénom",
+            "Matricule",
+            "Sexe",
+            "Situation matrimoniale" if filtre_religion else "Religion",
+            "Fonction",
+            "Service",
+            "Grade",
+            "Niveau",
+            "Statut",
+        ]
+        lignes = [
+            [
+                p.nom,
+                p.prenom,
+                p.matricule,
+                p.get_sexe_display() if hasattr(p, "get_sexe_display") and p.sexe else (p.sexe or "—"),
+                (
+                    (p.get_situation_familiale_display() if hasattr(p, "get_situation_familiale_display") and p.situation_familiale else (p.situation_familiale or "—"))
+                    if filtre_religion
+                    else (str(p.religion) if p.religion else "—")
+                ),
+                p.fonction or "—",
+                str(p.service) if p.service else "—",
+                p.get_grade_display() if hasattr(p, "get_grade_display") and p.grade else (p.grade or "—"),
+                p.get_niveau_display() if hasattr(p, "get_niveau_display") and p.niveau is not None else (p.niveau if p.niveau is not None else "—"),
+                p.get_statut_display() if hasattr(p, "get_statut_display") else p.statut,
+            ]
+            for p in queryset
+        ]
+
+        titre = self._titre_export(queryset)
+        criteres = self._resume_criteres(queryset)
+        resume_texte = " · ".join(f"{libelle} : {valeur}" for libelle, valeur in criteres)
+        nom_complet = f"{getattr(request.user, 'prenom', '')} {getattr(request.user, 'nom', '')}".strip()
+        auteur = nom_complet or str(request.user)
+
+        if format_fichier == "excel":
+            contenu = exports.generer_excel(titre, criteres, en_tetes, lignes, auteur)
+            type_mime, extension = exports.XLSX, "xlsx"
+        else:
+            contenu = exports.generer_pdf(titre, criteres, en_tetes, lignes, auteur)
+            type_mime, extension = exports.PDF, "pdf"
+
+        enregistrer_action(
+            AuditLog.Action.EXPORT,
+            request.user,
+            request=request,
+            description=f"Export {extension.upper()} · {titre} · {len(lignes)} ligne(s) · {resume_texte}",
+        )
+
+        reponse = HttpResponse(contenu, content_type=type_mime)
+        reponse["Content-Disposition"] = (
+            f'attachment; filename="{exports.nom_fichier("personnel_permanent", extension)}"'
+        )
+        return reponse

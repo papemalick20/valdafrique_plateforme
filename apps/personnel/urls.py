@@ -31,4 +31,5 @@ urlpatterns = [
     path("religions/nouvelle/", views.ReligionCreationView.as_view(), name="religion_creation"),
     path("religions/<int:pk>/modifier/", views.ReligionModificationView.as_view(), name="religion_modification"),
     path("religions/<int:pk>/actif/", views.religion_changer_actif, name="religion_actif"),
+    path("permanents/export/<slug:format_fichier>/", views.PermanentExportView.as_view(), name="permanent_export"),
 ]

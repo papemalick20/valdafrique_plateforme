@@ -1,8 +1,10 @@
 {% extends "base.html" %}{% load crispy_forms_filters grille %}
 {% block titre %}Personnel permanent{% endblock %}
-{% block titre_page %}Personnel permanent{% endblock %}
+{% block titre_page %}{{ titre_page|default:"Personnel permanent" }}{% endblock %}
 {% block sous_titre %}<p class="sous-titre">{{ page_obj.paginator.count }} fiche{{ page_obj.paginator.count|pluralize }}</p>{% endblock %}
 {% block actions %}
+  <a class="btn btn-outline-primary" href="{% url 'personnel:permanent_export' 'excel' %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}"><i class="bi bi-file-earmark-excel"></i> Excel</a>
+  <a class="btn btn-outline-primary" href="{% url 'personnel:permanent_export' 'pdf' %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}"><i class="bi bi-file-earmark-pdf"></i> PDF</a>
   {% if user.peut_modifier %}<a class="btn btn-primary" href="{% url 'personnel:permanent_creation' %}"><i class="bi bi-plus-lg"></i> Nouveau</a>{% endif %}
 {% endblock %}
 {% block contenu %}

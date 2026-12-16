@@ -52,9 +52,8 @@
           <dt>Statut</dt><dd>{{ personne.get_type_remuneration_display|default:"—" }}</dd>
           <dt>Date d'entrée</dt><dd>{{ personne.date_entree|date:"d/m/Y"|default:"—" }}</dd>
           <dt>Fin d'exonération</dt><dd>{{ personne.date_fin_exoneration|date:"d/m/Y"|default:"—" }}</dd>
-          <dt>Présence</dt><dd>{{ personne.presence|default:"—" }}</dd>
-          {% if personne.carriere %}<dt>Carrière</dt><dd>{{ personne.carriere|linebreaksbr }}</dd>{% endif %}
-        </dl>
+          <dt>Présence</dt><dd>{% if personne.presence_calculee is not None %}{{ personne.presence_calculee }} ans{% else %}{{ personne.presence|default:"—" }}{% endif %}</dd>
+          {% if personne.carriere %}<dt>Carrière</dt><dd>{{ personne.carriere|linebreaksbr }}</dd>{% endif %}</dl>
       </div>
       {% if user.peut_modifier %}
       <div class="card-footer bg-white">

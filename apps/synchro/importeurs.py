@@ -1,3 +1,5 @@
+from django.db import models
+
 from apps.organisation.models import Service
 from apps.personnel.models import PersonnelPermanent, Statut
 
@@ -15,13 +17,41 @@ def _ignorer(resultat, message):
     resultat["erreurs"].append(message)
 
 
+def _niveau_defaut_modele():
+    champ = PersonnelPermanent._meta.get_field("niveau")
+    if champ.has_default() and not callable(champ.default):
+        return champ.default
+    if isinstance(champ, models.IntegerField):
+        return 1
+    return "1"
+
+
+def _resoudre_niveau(ligne):
+    champ = PersonnelPermanent._meta.get_field("niveau")
+    est_entier = isinstance(champ, models.IntegerField)
+    valeur_brute = ligne.get("niveau")
+
+    if valeur_brute is not None and str(valeur_brute).strip() != "":
+        if isinstance(valeur_brute, int) and not isinstance(valeur_brute, bool):
+            return valeur_brute if est_entier else str(valeur_brute)
+        texte = str(valeur_brute).strip()
+        if est_entier:
+            try:
+                return int(texte)
+            except ValueError:
+                return _niveau_defaut_modele()
+        return texte
+
+    return _niveau_defaut_modele()
+
+
 def importer_permanents(lignes):
     resultat = {"crees": 0, "modifies": 0, "ignores": 0, "erreurs": []}
     services = {s.code.upper(): s for s in Service.objects.all()}
 
     for numero, ligne in enumerate(lignes, start=1):
         matricule = _texte(ligne.get("matricule"))
-        
+
         nom = _texte(ligne.get("nom"))
         if not matricule or not nom:
             _ignorer(resultat, f"ligne {numero} : matricule ou nom manquant")
@@ -36,6 +66,9 @@ def importer_permanents(lignes):
 
         prenom = _texte(ligne.get("prenom"))
         fonction = _texte(ligne.get("fonction"))
+        niveau = _resoudre_niveau(ligne)
+        niveau_fourni = ligne.get("niveau") is not None and str(ligne.get("niveau")).strip() != ""
+
         actif = ligne.get("actif")
         statut = (
             Statut.ACTIF
@@ -56,8 +89,14 @@ def importer_permanents(lignes):
 
         if fiche is None:
             PersonnelPermanent.objects.create(
-                matricule=matricule, email=email, nom=nom, prenom=prenom,
-                fonction=fonction, service=service, statut=statut,
+                matricule=matricule,
+                email=email,
+                nom=nom,
+                prenom=prenom,
+                fonction=fonction,
+                niveau=niveau,
+                service=service,
+                statut=statut,
             )
             resultat["crees"] += 1
             continue
@@ -65,6 +104,8 @@ def importer_permanents(lignes):
         compte = fiche.utilisateur
         en_attente = bool(compte and compte.en_attente)   # une demande en attente n'est jamais activée ici
         valeurs = {"nom": nom, "prenom": prenom, "fonction": fonction, "service": service}
+        if niveau_fourni or not getattr(fiche, "niveau", None):
+            valeurs["niveau"] = niveau
         if not en_attente:
             valeurs["statut"] = statut
 

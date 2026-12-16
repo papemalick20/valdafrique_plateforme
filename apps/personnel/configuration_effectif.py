@@ -2,6 +2,8 @@
 # des services de la plateforme (à droite) : DG, COM, DU, RH, PROD, AQ, CQ, LABO, MAINT, MAG, INFO, ACHAT, COMPTA.
 # Les noms identiques à un code ou à un nom de service sont reconnus sans rien ajouter ici.
 CORRESPONDANCE_DEPARTEMENTS = {
-    # "PRODUCTION": "PROD",
-    # "MAGASIN": "MAG",
+    "fabrication": "PROD",
+    "administration": "RH",
+    "technique": "MAINT",
+    "transit": "ACHAT",
 }
