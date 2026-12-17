@@ -170,9 +170,17 @@ class PersonnelPermanent(Personne):
         return f"{self.nom_complet} ({self.matricule})"
 
     def save(self, *args, **kwargs):
-        # Une adresse vide devient NULL (sinon deux fiches sans e-mail seraient en conflit)
         self.email = (self.email or "").strip().lower() or None
+
+        age_actuel = self.age
+        if age_actuel is not None and age_actuel >= 60 and self.statut == 'ACTIF':
+            self.statut = 'INACTIF'
+            if self.utilisateur and self.utilisateur.is_active:
+                self.utilisateur.is_active = False
+                self.utilisateur.save(update_fields=['is_active'])
+
         super().save(*args, **kwargs)
+        
 
     @property
     def age(self):
