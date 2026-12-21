@@ -262,7 +262,7 @@ def importer(donnees, service_defaut=None):
                 continue
 
         valeurs = {"nom": nom, "prenom": prenom}
-        for champ in ("lieu_naissance", "fonction", "grade", "carriere"):
+        for champ in ("lieu_naissance", "fonction", "grade"):
             valeurs[champ] = texte(ligne.get(champ))
 
         presence_brute = texte(ligne.get("presence"))
