@@ -4,6 +4,7 @@ from django.core.exceptions import ValidationError
 from django.test import TestCase, SimpleTestCase
 from django.urls import reverse
 from . import effectif
+from django.utils import timezone
 from apps.accounts.outils_tests import (
     BACKEND, Role, creer_responsable, creer_services, creer_stagiaire, creer_utilisateur,  creer_utilisateur
 )
@@ -285,3 +286,72 @@ class IdentiteDuCompteTests(TestCase):
         fiche.save()
         compte.refresh_from_db()
         self.assertEqual(compte.nom, "NOUVEAU")
+
+
+
+class PersonnelPermanentCarriereTest(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.services = creer_services()
+        cls.service = cls.services["PROD"]
+
+    def _date_pour_age(self, age):
+        today = timezone.localdate()
+        try:
+            return date(today.year - age, today.month, today.day)
+        except ValueError:
+            return date(today.year - age, 2, 28)
+
+    def test_carriere_pluriel(self):
+        p = PersonnelPermanent.objects.create(
+            matricule="T001",
+            nom="Diop",
+            prenom="Moussa",
+            service=self.service,
+            date_naissance=self._date_pour_age(35),
+            statut="ACTIF",
+        )
+        self.assertEqual(p.carriere, "25 ans")
+        self.assertEqual(p.statut, "ACTIF")
+
+    def test_carriere_singulier(self):
+        p = PersonnelPermanent.objects.create(
+            matricule="T002",
+            nom="Ndiaye",
+            prenom="Awa",
+            service=self.service,
+            date_naissance=self._date_pour_age(59),
+            statut="ACTIF",
+        )
+        self.assertEqual(p.carriere, "1 an")
+        self.assertEqual(p.statut, "ACTIF")
+
+    def test_retraite_a_60_ans_desactive_utilisateur(self):
+        role_valide = next(iter(Role))
+        user = creer_utilisateur("T003", "r@test.sn", role_valide)
+        user.is_active = True
+        user.save(update_fields=["is_active"])
+        p = PersonnelPermanent.objects.create(
+            matricule="T003",
+            nom="Fall",
+            prenom="Ibrahima",
+            service=self.service,
+            date_naissance=self._date_pour_age(60),
+            statut="ACTIF",
+            utilisateur=user,
+        )
+        user.refresh_from_db()
+        self.assertEqual(p.carriere, "0 an")
+        self.assertEqual(p.statut, "INACTIF")
+        self.assertFalse(user.is_active)
+
+    def test_carriere_vide_sans_date_naissance(self):
+        p = PersonnelPermanent.objects.create(
+            matricule="T004",
+            nom="Sarr",
+            prenom="Fatou",
+            service=self.service,
+            date_naissance=None,
+            statut="ACTIF",
+        )
+        self.assertEqual(p.carriere, "")
