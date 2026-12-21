@@ -7,9 +7,20 @@ from .models import Religion
 
 @admin.register(PersonnelPermanent)
 class PersonnelPermanentAdmin(SimpleHistoryAdmin):
-    list_display = ("nom", "prenom", "matricule", "email", "fonction", "service", "statut")
+    list_display = (
+        "nom",
+        "prenom",
+        "matricule",
+        "email",
+        "fonction",
+        "service",
+        "presence",
+        "carriere",
+        "statut",
+    )
     list_filter = ("service", "statut")
-    search_fields = ("nom", "prenom", "matricule","email")
+    search_fields = ("nom", "prenom", "matricule", "email")
+    readonly_fields = ("presence", "carriere", "age", "carriere_restante")
 
 
 @admin.register(AgentExterne)

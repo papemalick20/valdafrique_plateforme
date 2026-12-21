@@ -89,18 +89,18 @@ class Religion(models.Model):
 class PersonnelPermanent(Personne):
     """Employé de Valdafrique (directeur, RH, etc.)."""
     GRADE_CHOICES = [
-    ('5ème', '5ème'),
-    ('6ème', '6ème'),
-    ('7ème', '7ème'),
-    ('8ème', '8ème'),
-    ('M1', 'M1'),
-    ('M2', 'M2'),
-    ('M3', 'M3'),
-    ('M4', 'M4'),
-    ('P1A', 'P1A'),
-    ('P1B', 'P1B'),
-    ('P2A', 'P2A'),
- ]
+        ('5ème', '5ème'),
+        ('6ème', '6ème'),
+        ('7ème', '7ème'),
+        ('8ème', '8ème'),
+        ('M1', 'M1'),
+        ('M2', 'M2'),
+        ('M3', 'M3'),
+        ('M4', 'M4'),
+        ('P1A', 'P1A'),
+        ('P1B', 'P1B'),
+        ('P2A', 'P2A'),
+    ]
 
     NIVEAU_CHOICES = [
         ('Niv. primaire', 'Niv. primaire'),
@@ -114,7 +114,8 @@ class PersonnelPermanent(Personne):
 
     matricule = models.CharField("matricule", max_length=30, unique=True)
     fonction = models.CharField("fonction", max_length=150, blank=True)
-        # --- État civil ---
+
+    # --- État civil ---
     sexe = models.CharField("sexe", max_length=1, choices=Sexe.choices, blank=True)
     date_naissance = models.DateField("date de naissance", null=True, blank=True)
     lieu_naissance = models.CharField("lieu de naissance", max_length=150, blank=True)
@@ -123,25 +124,29 @@ class PersonnelPermanent(Personne):
     )
     nombre_enfants = models.PositiveSmallIntegerField("nombre d'enfants", default=0)
     religion = models.ForeignKey(
-        Religion, verbose_name="religion", on_delete=models.SET_NULL,
-        null=True, blank=True, related_name="personnels",
+        Religion,
+        verbose_name="religion",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="personnels",
     )
 
     # --- Emploi ---
     grade = models.CharField(
-    max_length=50,
-    choices=GRADE_CHOICES,
-    null=True,
-    blank=True,
-    default="",
-    verbose_name="Grade",
-)
+        max_length=50,
+        choices=GRADE_CHOICES,
+        null=True,
+        blank=True,
+        default="",
+        verbose_name="Grade",
+    )
     niveau = models.CharField(
         max_length=100,
         choices=NIVEAU_CHOICES,
         null=True,
         blank=True,
-        verbose_name="Niveau"
+        verbose_name="Niveau",
     )
     type_remuneration = models.CharField(
         "statut (horaire / mensuel)", max_length=1, choices=Remuneration.choices, blank=True
@@ -169,19 +174,6 @@ class PersonnelPermanent(Personne):
     def __str__(self):
         return f"{self.nom_complet} ({self.matricule})"
 
-    def save(self, *args, **kwargs):
-        self.email = (self.email or "").strip().lower() or None
-
-        age_actuel = self.age
-        if age_actuel is not None and age_actuel >= 60 and self.statut == 'ACTIF':
-            self.statut = 'INACTIF'
-            if self.utilisateur and self.utilisateur.is_active:
-                self.utilisateur.is_active = False
-                self.utilisateur.save(update_fields=['is_active'])
-
-        super().save(*args, **kwargs)
-        
-
     @property
     def age(self):
         if not self.date_naissance:
@@ -189,7 +181,28 @@ class PersonnelPermanent(Personne):
         aujourdhui = timezone.localdate()
         n = self.date_naissance
         return aujourdhui.year - n.year - ((aujourdhui.month, aujourdhui.day) < (n.month, n.day))
-    
+
+    @property
+    def carriere_restante(self):
+        """Années restantes avant l'âge de départ (60 ans)."""
+        age_actuel = self.age
+        if age_actuel is None:
+            return None
+        return max(0, 60 - age_actuel)
+
+    @property
+    def presence_calculee(self):
+        """Retourne l'ancienneté en années (arrondie à 2 décimales) à partir de date_entree."""
+        if self.date_entree:
+            jours = max((timezone.localdate() - self.date_entree).days, 0)
+            return round(jours / 365.25, 2)
+        if self.presence:
+            try:
+                return round(float(str(self.presence).replace(",", ".")), 2)
+            except ValueError:
+                return self.presence
+        return None
+
     def clean(self):
         aujourdhui = timezone.localdate()
         if self.date_naissance and self.date_naissance > aujourdhui:
@@ -199,25 +212,30 @@ class PersonnelPermanent(Personne):
         if self.date_entree and self.date_fin_exoneration and self.date_fin_exoneration < self.date_entree:
             raise ValidationError({"date_fin_exoneration": "La fin d'exonération précède la date d'entrée."})
 
-    @property
-    def presence_calculee(self):
-        """Retourne l'ancienneté en années (arrondie à 2 décimales) à partir de date_entree."""
-        if self.date_entree:
-            jours = max((date.today() - self.date_entree).days, 0)
-            return round(jours / 365.25, 2)
-        if self.presence:
-            try:
-                return round(float(str(self.presence).replace(",", ".")), 2)
-            except ValueError:
-                return self.presence
-        return None
-
     def save(self, *args, **kwargs):
-        if self.date_entree:
-            jours = max((date.today() - self.date_entree).days, 0)
-            self.presence = str(round(jours / 365.25, 2))
-        super().save(*args, **kwargs)
+        self.email = (self.email or "").strip().lower() or None
+        aujourdhui = timezone.localdate()
 
+        # Ancienneté / présence
+        if self.date_entree:
+            jours = max((aujourdhui - self.date_entree).days, 0)
+            self.presence = str(round(jours / 365.25, 2))
+
+        # Carrière (60 - âge) et passage à la retraite
+        age_actuel = self.age
+        if age_actuel is not None:
+            restant = max(0, 60 - age_actuel)
+            unite = "an" if restant <= 1 else "ans"
+            self.carriere = f"{restant} {unite}"
+            if age_actuel >= 60 and self.statut == 'ACTIF':
+                self.statut = 'INACTIF'
+                if self.utilisateur and self.utilisateur.is_active:
+                    self.utilisateur.is_active = False
+                    self.utilisateur.save(update_fields=['is_active'])
+        else:
+            self.carriere = ""
+
+        super().save(*args, **kwargs)
 
 class AgentExterne(Personne):
     """Agent journalier ou journalier permanent (prestataire)."""
